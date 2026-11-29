@@ -40,14 +40,6 @@ public class PostgresGameRepository implements GameRepository {
         transactionTemplate.executeWithoutResult(status -> {
             GameState snapshot = game.snapshot();
 
-            final int updatedState = jdbcTemplate.update(
-                    "UPDATE game_state SET status = ?, version = ? WHERE session_id = ?",
-                    snapshot.status().name(), snapshot.version(), snapshot.sessionId());
-            if (updatedState == 0) {
-                jdbcTemplate.update(
-                        "INSERT INTO game_state (session_id, status, version) VALUES (?, ?, ?)",
-                        snapshot.sessionId(), snapshot.status().name(), snapshot.version());
-            }
             jdbcTemplate.update(
                     """
                             INSERT INTO game_state (session_id, status, version, exit_unlocked)
@@ -68,7 +60,9 @@ public class PostgresGameRepository implements GameRepository {
                     snapshot.sessionId()
             );
 
-            for (Map.Entry<String, String> entry : snapshot.attributes().entrySet()) {
+            final Map<String, String> attributes = new java.util.HashMap<>(snapshot.attributes());
+            attributes.put("game.currentRoomId", snapshot.currentRoomId());
+            for (Map.Entry<String, String> entry : attributes.entrySet()) {
                 jdbcTemplate.update(
                         """
                                 INSERT INTO game_attribute
@@ -80,27 +74,6 @@ public class PostgresGameRepository implements GameRepository {
                         entry.getValue()
                 );
             }
-
-            final int updatedRoom = jdbcTemplate.update(
-                    "UPDATE game_attribute SET attribute_value = ? WHERE session_id = ? AND attribute_key = ?",
-                    snapshot.currentRoomId(), snapshot.sessionId(), "game.currentRoomId");
-            if (updatedRoom == 0) {
-                jdbcTemplate.update(
-                        "INSERT INTO game_attribute (session_id, attribute_key, attribute_value) VALUES (?, ?, ?)",
-                        snapshot.sessionId(), "game.currentRoomId", snapshot.currentRoomId());
-            }
-            jdbcTemplate.update(
-                    """
-                            INSERT INTO game_attribute
-                                (session_id, attribute_key, attribute_value)
-                            VALUES (?, ?, ?)
-                            ON CONFLICT (session_id, attribute_key)
-                            DO UPDATE SET attribute_value = EXCLUDED.attribute_value
-                            """,
-                    snapshot.sessionId(),
-                    "game.currentRoomId",
-                    snapshot.currentRoomId()
-            );
             saveProgress(snapshot);
         });
 

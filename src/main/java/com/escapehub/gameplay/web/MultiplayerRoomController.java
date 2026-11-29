@@ -57,7 +57,7 @@ public class MultiplayerRoomController {
         }
         model.addAttribute("roomName", room.getName());
         model.addAttribute("roomDescription", room.getDescription());
-        model.addAttribute("interactiveItems", itemCatalog.itemsIn("abandoned-laboratory"));
+        model.addAttribute("interactiveItems", itemCatalog.roomItemsIn("abandoned-laboratory"));
         model.addAttribute(
                 "inspectableObjects",
                 room.getSelectableObjects().stream()

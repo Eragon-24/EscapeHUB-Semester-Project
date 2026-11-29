@@ -119,9 +119,9 @@
                 </p>
                 <ul id="shared-state-list"></ul>
                 <h3>Room items</h3>
-                <div class="object-interaction" th:each="itemId : ${interactiveItems}"
-                     th:attr="data-object-id=${itemId}">
-                    <span th:text="${itemId}">item</span>
+                <div class="object-interaction" th:each="item : ${interactiveItems}"
+                     th:attr="data-object-id=${item.id},data-display-name=${item.displayName}">
+                    <span th:text="${item.displayName}">item</span>
                     <button type="button" data-object-action="pickup">Pick up</button>
                 </div>
                 <p id="object-interaction-message" role="status" aria-live="polite"></p>

@@ -26,8 +26,9 @@ management:
 
 escapehub:
   game-items:
-    abandoned-laboratory:
-      - lab-notebook
+    rooms:
+      abandoned-laboratory:
+        lab-notebook: Laboratory notebook
 
 info:
   app:

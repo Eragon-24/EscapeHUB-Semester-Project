@@ -45,10 +45,26 @@
                 return key.indexOf('inventory.') === 0 && state[key] === 'true';
             }).forEach(function (key) {
                 var item = document.createElement('li');
-                item.textContent = key.substring('inventory.'.length);
+                item.textContent = itemDisplayName(key.substring('inventory.'.length));
                 inventoryList.appendChild(item);
             });
         }
+    }
+
+    function itemDisplayName(itemId) {
+        var controls = document.querySelectorAll('.object-interaction');
+        for (var index = 0; index < controls.length; index++) {
+            if (controls[index].getAttribute('data-object-id') === itemId) {
+                return controls[index].getAttribute('data-display-name') || humanizeItemId(itemId);
+            }
+        }
+        return humanizeItemId(itemId);
+    }
+
+    function humanizeItemId(itemId) {
+        return itemId.split(/[-_.]+/).filter(Boolean).map(function (part) {
+            return part.charAt(0).toUpperCase() + part.substring(1);
+        }).join(' ');
     }
 
     function metaContent(name) {
@@ -73,6 +89,7 @@
         }
         listElement.textContent = '';
         Object.keys(state).forEach(function (key) {
+            if (key.indexOf('inventory.') === 0) return;
             var item = document.createElement('li');
             item.textContent = key + ' = ' + state[key];
             listElement.appendChild(item);
