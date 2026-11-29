@@ -48,6 +48,8 @@ The branch provides a browser-based room view and the first game-session creatio
 
 Session participants share one authoritative game state. Puzzle answers are validated by the server, and the laboratory exit unlocks for the session after the chest puzzle is solved and its key is collected. The exit state is included in session snapshots and broadcast to connected participants over Server-Sent Events. Clients cannot write puzzle progress or the exit-unlocked state through the generic shared-state endpoint.
 
+Room item IDs and their UI display names are configured under `escapehub.game-items.rooms` in `application.yml`, grouped by room ID. Add another room as a sibling of `abandoned-laboratory` and list each item ID with its display name.
+
 With the default `local` profile gameplay state is in memory and is cleared when the server restarts; with the `postgres` profile it persists across restarts. The room layout can be opened over a trusted local network when the local profile binds to `0.0.0.0:8080`; do not configure router port forwarding.
 
 Session creation requires an authenticated principal. The UI exposes the create-session action after the authentication work (US-007/US-008) is integrated.
