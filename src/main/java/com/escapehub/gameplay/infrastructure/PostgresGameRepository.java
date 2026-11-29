@@ -109,7 +109,8 @@ public class PostgresGameRepository implements GameRepository {
                             completedPuzzles(sessionId),
                             collectedItems(sessionId),
                             rs.getBoolean("exit_unlocked"),
-                            rs.getLong("version")
+                            rs.getLong("version"),
+                            activeStages(sessionId)
                     );
                 },
                 sessionId
@@ -154,7 +155,8 @@ public class PostgresGameRepository implements GameRepository {
                 state.completedPuzzleIds(),
                 state.collectedItems(),
                 state.exitUnlocked(),
-                state.version())));
+                state.version(),
+                state.activeStageIds())));
     }
 
     private void saveProgress(final GameState snapshot) {
@@ -172,6 +174,20 @@ public class PostgresGameRepository implements GameRepository {
                     snapshot.sessionId(),
                     item.name());
         }
+        jdbcTemplate.update("DELETE FROM game_active_stage WHERE session_id = ?", snapshot.sessionId());
+        for (final String stageId : snapshot.activeStageIds()) {
+            jdbcTemplate.update(
+                    "INSERT INTO game_active_stage (session_id, stage_id) VALUES (?, ?)",
+                    snapshot.sessionId(),
+                    stageId);
+        }
+    }
+
+    private Set<String> activeStages(final UUID sessionId) {
+        return Set.copyOf(jdbcTemplate.queryForList(
+                "SELECT stage_id FROM game_active_stage WHERE session_id = ?",
+                String.class,
+                sessionId));
     }
 
     private Set<String> completedPuzzles(final UUID sessionId) {
