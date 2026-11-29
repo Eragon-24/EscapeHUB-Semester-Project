@@ -4,6 +4,8 @@ import com.escapehub.gameplay.domain.ExitAccessService;
 import com.escapehub.gameplay.domain.Game;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
+import com.escapehub.gameplay.domain.ItemInteractionResult;
+import com.escapehub.gameplay.domain.ItemInteractionRule;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.RoomExit;
 import com.escapehub.gameplay.domain.SessionParticipants;
@@ -126,6 +128,59 @@ public class GameStateService {
             gameRepository.save(game);
             updates.forEach(update -> publishUpdate(update.state(), username, update.key(), update.value()));
             return Optional.of(game.snapshot());
+        }
+    }
+    /**
+     * US-029: atomically verifies that the team holds the required item, consumes the item,
+     * applies the interaction effects to the shared game state, persists, and publishes updates.
+     *
+     * @param joinCode session join code
+     * @param username authenticated participant performing the interaction
+     * @param rule     validated interaction rule
+     * @param item     item selected by the participant
+     * @return outcome of the item interaction attempt
+     */
+    public synchronized ItemInteractionResult useItemInInteraction(
+            final String joinCode,
+            final String username,
+            final ItemInteractionRule rule,
+            final ItemType item) {
+        final Game game = requireGame(joinCode, username);
+        synchronized (game) {
+            final String interactionKey = "interactions." + rule.interactionId();
+            if ("COMPLETED".equals(game.snapshot().attributes().get(interactionKey))) {
+                return ItemInteractionResult.alreadyCompleted(rule.interactionId());
+            }
+            if (!game.hasItem(item)) {
+                return ItemInteractionResult.missingItem(rule.interactionId(), item);
+            }
+            if (rule.requiredItem() != item) {
+                return ItemInteractionResult.incompatibleItem(rule.interactionId(), item);
+            }
+
+            final List<PendingUpdate> updates = new ArrayList<>();
+            game.putAttribute(interactionKey, "COMPLETED");
+            updates.add(new PendingUpdate(game.snapshot(), interactionKey, "COMPLETED"));
+
+            if (game.consumeItem(item)) {
+                updates.add(new PendingUpdate(
+                        game.snapshot(), "progress.items." + item.name(), "false"));
+            }
+            if (rule.unlockedPuzzleId() != null && !rule.unlockedPuzzleId().isBlank()) {
+                final String unlockKey = "unlocked.puzzles." + rule.unlockedPuzzleId();
+                game.putAttribute(unlockKey, "true");
+                updates.add(new PendingUpdate(game.snapshot(), unlockKey, "true"));
+            }
+            if (rule.unlocksExit() && game.unlockExit()) {
+                updates.add(new PendingUpdate(game.snapshot(), EXIT_UNLOCKED_KEY, "true"));
+            }
+
+            gameRepository.save(game);
+            updates.forEach(update -> publishUpdate(
+                    update.state(), username, update.key(), update.value()));
+            return ItemInteractionResult.accepted(
+                    rule.interactionId(),
+                    "Το αντικείμενο " + item.name() + " χρησιμοποιήθηκε και καταναλώθηκε.");
         }
     }
 
