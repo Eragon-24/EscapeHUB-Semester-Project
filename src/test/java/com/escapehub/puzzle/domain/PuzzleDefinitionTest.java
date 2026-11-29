@@ -30,8 +30,17 @@ class PuzzleDefinitionTest {
     void catalogProvidesTheChestPuzzle() {
         final InMemoryPuzzleCatalog catalog = new InMemoryPuzzleCatalog();
 
-        assertEquals(1, catalog.findAll().size());
+        assertEquals(2, catalog.findAll().size());
         assertTrue(catalog.findById("chest").isPresent());
+        assertTrue(catalog.findById("control-panel").orElseThrow().isActionSequencePuzzle());
         assertTrue(catalog.findById("nope").isEmpty());
+    }
+
+    @Test
+    void actionSequenceMustContainValidActionIds() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new PuzzleDefinition("panel", "Panel", "Prompt", java.util.List.of("turn valve")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new PuzzleDefinition("panel", "Panel", "Prompt", java.util.List.of()));
     }
 }

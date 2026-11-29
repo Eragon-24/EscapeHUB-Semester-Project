@@ -6,18 +6,21 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
-/**
- * US-022: the puzzle content of the demo, kept in code. It uses the existing chest puzzle of the laboratory
- * (six-digit code found in the notebook); new puzzle content is outside this story.
- */
+/** Puzzle definitions for the demo, including an ordered action puzzle. */
 @Component
 public class InMemoryPuzzleCatalog implements PuzzleCatalog {
 
-    private static final List<PuzzleDefinition> PUZZLES = List.of(new PuzzleDefinition(
-            "chest",
-            "Σεντούκι",
-            "Το σεντούκι έχει κλειδαριά με εξάψηφο κωδικό. Πληκτρολόγησε τον κωδικό.",
-            "483920"));
+    private static final List<PuzzleDefinition> PUZZLES = List.of(
+            new PuzzleDefinition(
+                    "chest",
+                    "Σεντούκι",
+                    "Το σεντούκι έχει κλειδαριά με εξαψήφιο κωδικό. Πληκτρολόγησε τον κωδικό.",
+                    "483920"),
+            new PuzzleDefinition(
+                    "control-panel",
+                    "Πίνακας ελέγχου εργαστηρίου",
+                    "Επανέφερε την τροφοδοσία του εργαστηρίου εκτελώντας τις σωστές ενέργειες στη σειρά.",
+                    List.of("switch-on", "turn-valve", "inspect")));
 
     @Override
     public List<PuzzleDefinition> findAll() {

@@ -1,10 +1,4 @@
-/*
- * US-022: submit an answer to a puzzle of the current game session.
- *
- * The browser only sends the answer. The server validates it and decides whether the puzzle is solved; the page
- * never marks a puzzle as solved on its own. The solved puzzles come from the real-time shared state (US-015):
- * both from the snapshot after a (re)load and from the updates caused by other players.
- */
+/* Sends puzzle answers and ordered actions to the server. The server owns puzzle progress. */
 (function () {
     'use strict';
 
@@ -28,69 +22,104 @@
         return '/game-sessions/' + encodeURIComponent(sessionId) + '/puzzles';
     }
 
+    function post(path, body) {
+        var headers = {'Content-Type': 'application/x-www-form-urlencoded'};
+        if (csrfToken && csrfHeader) {
+            headers[csrfHeader] = csrfToken;
+        }
+        return fetch(path, {method: 'POST', headers: headers, body: body});
+    }
+
+    function readResult(response) {
+        return response.json().then(function (body) {
+            if (!response.ok) {
+                throw new Error(body.error || 'Η ενέργεια δεν έγινε δεκτή.');
+            }
+            return body;
+        });
+    }
+
     function markSolved(puzzleId) {
         var parts = forms[puzzleId];
         if (!parts) {
             return;
         }
-        parts.input.disabled = true;
-        parts.button.disabled = true;
+        parts.controls.forEach(function (control) {
+            control.disabled = true;
+        });
         parts.form.classList.add('puzzle-solved');
     }
 
-    function submit(puzzleId, answer, feedback) {
-        var headers = {'Content-Type': 'application/x-www-form-urlencoded'};
-        if (csrfToken && csrfHeader) {
-            headers[csrfHeader] = csrfToken;
-        }
-        fetch(base() + '/' + encodeURIComponent(puzzleId) + '/answer', {
-            method: 'POST',
-            headers: headers,
-            body: 'answer=' + encodeURIComponent(answer)
-        }).then(function (response) {
-            return response.json().then(function (body) {
-                if (!response.ok) {
-                    throw new Error(body.error || 'Η υποβολή απέτυχε.');
+    function submitAnswer(puzzle, answer, feedback) {
+        post(base() + '/' + encodeURIComponent(puzzle.id) + '/answer',
+            'answer=' + encodeURIComponent(answer))
+            .then(readResult)
+            .then(function (result) {
+                feedback.textContent = result.message;
+                if (result.status === 'ACCEPTED' || result.status === 'ALREADY_SOLVED') {
+                    markSolved(puzzle.id);
                 }
-                return body;
+            }).catch(function (error) {
+                feedback.textContent = error.message;
             });
-        }).then(function (result) {
-            feedback.textContent = result.message;
-            if (result.status === 'ACCEPTED' || result.status === 'ALREADY_SOLVED') {
-                markSolved(puzzleId);
-            }
-        }).catch(function (error) {
-            feedback.textContent = error.message;
-        });
+    }
+
+    function submitAction(puzzle, actionId, feedback) {
+        post(base() + '/' + encodeURIComponent(puzzle.id) + '/actions/' + encodeURIComponent(actionId), '')
+            .then(readResult)
+            .then(function (result) {
+                feedback.textContent = result.message + ' (' + result.completedActions + '/' + result.totalActions + ')';
+                if (result.status === 'COMPLETED' || result.status === 'ALREADY_SOLVED') {
+                    markSolved(puzzle.id);
+                }
+            }).catch(function (error) {
+                feedback.textContent = error.message;
+            });
     }
 
     function render(puzzle) {
         var form = document.createElement('form');
         var prompt = document.createElement('p');
-        var input = document.createElement('input');
-        var button = document.createElement('button');
         var feedback = document.createElement('p');
+        var controls = [];
 
         prompt.textContent = puzzle.prompt;
-        input.type = 'text';
-        input.name = 'answer';
-        input.required = true;
-        input.setAttribute('aria-label', 'Απάντηση για ' + puzzle.id);
-        button.type = 'submit';
-        button.textContent = 'Υποβολή απάντησης';
         feedback.className = 'muted-message';
         feedback.setAttribute('role', 'status');
-
         form.appendChild(prompt);
-        form.appendChild(input);
-        form.appendChild(button);
+
+        if (puzzle.actionSequence) {
+            puzzle.actions.forEach(function (actionId) {
+                var button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = actionId.replace(/-/g, ' ');
+                button.addEventListener('click', function () {
+                    submitAction(puzzle, actionId, feedback);
+                });
+                controls.push(button);
+                form.appendChild(button);
+            });
+        } else {
+            var input = document.createElement('input');
+            var button = document.createElement('button');
+            input.type = 'text';
+            input.name = 'answer';
+            input.required = true;
+            input.setAttribute('aria-label', 'Απάντηση για ' + puzzle.id);
+            button.type = 'submit';
+            button.textContent = 'Υποβολή απάντησης';
+            controls.push(input, button);
+            form.appendChild(input);
+            form.appendChild(button);
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                submitAnswer(puzzle, input.value, feedback);
+            });
+        }
+
         form.appendChild(feedback);
-        form.addEventListener('submit', function (event) {
-            event.preventDefault();
-            submit(puzzle.id, input.value, feedback);
-        });
         container.appendChild(form);
-        forms[puzzle.id] = {form: form, input: input, button: button};
+        forms[puzzle.id] = {form: form, controls: controls};
     }
 
     fetch(base(), {headers: {'Accept': 'application/json'}})
@@ -99,7 +128,7 @@
         })
         .then(function (puzzles) {
             puzzles.forEach(render);
-            applyProgress(); // the snapshot may have arrived before the forms existed
+            applyProgress();
         });
 
     function applyProgress() {

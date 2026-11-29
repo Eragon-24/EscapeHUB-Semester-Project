@@ -43,7 +43,7 @@ class CommonPuzzleProgressServiceTest {
     @Test
     void returnsUnsolvedProgressForNewSession() {
         CommonPuzzleProgressView progress = service.getCommonProgress(session.id(), "player1");
-        assertEquals(1, progress.totalPuzzles());
+        assertEquals(2, progress.totalPuzzles());
         assertEquals(0, progress.solvedCount());
         assertEquals(progress.totalPuzzles(), progress.remainingCount());
         assertEquals(PuzzleStatus.UNSOLVED, progress.puzzles().get(0).status());
@@ -60,7 +60,7 @@ class CommonPuzzleProgressServiceTest {
 
         CommonPuzzleProgressView progress = service.getCommonProgress(session.id(), "player2");
         assertEquals(1, progress.solvedCount());
-        assertEquals(100, progress.completionPercentage());
+        assertEquals(50, progress.completionPercentage());
         assertEquals("chest", progress.puzzles().get(0).puzzleId());
         assertEquals("Σεντούκι", progress.puzzles().get(0).title());
         assertTrue(progress.puzzles().get(0).solved());
@@ -73,7 +73,7 @@ class CommonPuzzleProgressServiceTest {
         tracking.removePlayer("player1");
         participants.save(tracking);
 
-        assertEquals(1, service.getCommonProgress(session.id(), "PLAYER1").totalPuzzles());
+        assertEquals(2, service.getCommonProgress(session.id(), "PLAYER1").totalPuzzles());
     }
 
     @Test
