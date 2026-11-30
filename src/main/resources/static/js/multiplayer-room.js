@@ -16,6 +16,7 @@
     var playerRadius = 18;
     var moveStep = 12;
     var localPlayer = { x: 480, y: 490 };
+    var positionInitialized = false;
     var exitUnlocked = false;
 
     window.escapeHubGetPlayerPosition = function () {
@@ -60,11 +61,7 @@
             return resolved;
         }
 
-        try {
-            return window.sessionStorage.getItem(storageKey);
-        } catch (e) {
-            return null;
-        }
+        return null;
     }
 
     var sessionId = resolveSessionId();
@@ -226,24 +223,35 @@
         context.textAlign = 'start';
     }
 
+
     function render() {
         drawRoom();
-        if (!sessionId) {
-            return;
+
+        if (sessionId) {
+            otherPlayers.forEach(function (player) {
+                if (player && player.position) {
+                    drawPlayerAvatar(
+                        player.position.x,
+                        player.position.y,
+                        player.username,
+                        '#d97757',
+                        '#f6c2a8'
+                    );
+                }
+            });
         }
-        otherPlayers.forEach(function (player) {
-            if (player && player.position) {
-                drawPlayerAvatar(
-                    player.position.x,
-                    player.position.y,
-                    player.username,
-                    '#d97757',
-                    '#f6c2a8'
-                );
-            }
-        });
-        drawPlayerAvatar(localPlayer.x, localPlayer.y, 'Εσύ', '#2a9d8f', '#a8e6cf');
+
+        if (positionInitialized) {
+            drawPlayerAvatar(
+                localPlayer.x,
+                localPlayer.y,
+                'Εσύ',
+                '#2a9d8f',
+                '#a8e6cf'
+            );
+        }
     }
+
 
     function canMoveTo(x, y) {
         if (x < 75 + playerRadius || x > 885 - playerRadius
@@ -276,6 +284,54 @@
                 // Ignore transient network errors during live updates
             });
     }
+
+    function initializeLocalPosition() {
+        fetch('/api/v1/game-sessions/' + encodeURIComponent(sessionId)
+            + '/player-position', {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' }
+        })
+            .then(function (response) {
+                if (response.status === 403
+                    || response.status === 404
+                    || response.status === 409) {
+                    clearStoredSession();
+                    throw new Error('The game session is no longer available.');
+                }
+
+                if (response.status === 204) {
+                    return null;
+                }
+
+                if (!response.ok) {
+                    throw new Error('Could not retrieve player position.');
+                }
+
+                return response.json();
+            })
+            .then(function (position) {
+                if (position) {
+                    if (!Number.isFinite(position.x)
+                        || !Number.isFinite(position.y)) {
+                        throw new Error('Invalid saved player position.');
+                    }
+
+                    localPlayer.x = position.x;
+                    localPlayer.y = position.y;
+                }
+
+                positionInitialized = true;
+                render();
+
+                pushLocalPosition();
+                fetchOtherPlayers();
+                window.setInterval(fetchOtherPlayers, pollIntervalMs);
+            })
+            .catch(function (error) {
+                console.error('Player position initialization failed:', error);
+            });
+    }
+
 
     function fetchOtherPlayers() {
         if (!sessionId) {
@@ -377,52 +433,87 @@
             });
     }
 
+
+
     if (sessionId) {
         if (puzzleProgressCard) puzzleProgressCard.hidden = false;
+
+        window.addEventListener('pagehide', function () {
+            if (!sessionId) {
+                return;
+            }
+
+            fetch('/api/v1/game-sessions/' + encodeURIComponent(sessionId)
+                + '/player-position', {
+                method: 'DELETE',
+                headers: getCsrfHeaders(),
+                credentials: 'same-origin',
+                keepalive: true
+            });
+        });
+
         fetchCommonPuzzleProgress();
         window.setInterval(fetchCommonPuzzleProgress, 3000);
+
         window.addEventListener('escapehub:exit-state', function (event) {
             exitUnlocked = event.detail.exitUnlocked === true;
             render();
         });
-        window.addEventListener('keydown', function (event) {
-            if (event.target && (event.target.tagName === 'INPUT'
-                || event.target.tagName === 'TEXTAREA')) {
-                return;
-            }
-            var dx = 0;
-            var dy = 0;
-            if (event.code === 'ArrowUp' || event.code === 'KeyW') {
-                dy = -moveStep;
-            } else if (event.code === 'ArrowDown' || event.code === 'KeyS') {
-                dy = moveStep;
-            } else if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
-                dx = -moveStep;
-            } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
-                dx = moveStep;
-            } else {
-                return;
-            }
-            event.preventDefault();
-            var moved = false;
-            if (dx !== 0 && canMoveTo(localPlayer.x + dx, localPlayer.y)) {
-                localPlayer.x += dx;
-                moved = true;
-            }
-            if (dy !== 0 && canMoveTo(localPlayer.x, localPlayer.y + dy)) {
-                localPlayer.y += dy;
-                moved = true;
-            }
-            if (moved) {
-                render();
-                pushLocalPosition();
-            }
-        });
 
-        pushLocalPosition();
-        fetchOtherPlayers();
-        window.setInterval(fetchOtherPlayers, pollIntervalMs);
+        initializeLocalPosition();
+    } else {
+        // Standalone demo room: allow local movement without a session.
+        positionInitialized = true;
+        render();
     }
 
+    window.addEventListener('keydown', function (event) {
+        if (!positionInitialized) {
+            return;
+        }
+
+        if (event.target && (event.target.tagName === 'INPUT'
+            || event.target.tagName === 'TEXTAREA')) {
+            return;
+        }
+
+        var dx = 0;
+        var dy = 0;
+        var key = event.key.toLowerCase();
+
+        if (key === 'w') {
+            dy = -moveStep;
+        } else if (key === 's') {
+            dy = moveStep;
+        } else if (key === 'a') {
+            dx = -moveStep;
+        } else if (key === 'd') {
+            dx = moveStep;
+        } else {
+            return;
+        }
+
+        event.preventDefault();
+
+        var moved = false;
+
+        if (dx !== 0 && canMoveTo(localPlayer.x + dx, localPlayer.y)) {
+            localPlayer.x += dx;
+            moved = true;
+        }
+
+        if (dy !== 0 && canMoveTo(localPlayer.x, localPlayer.y + dy)) {
+            localPlayer.y += dy;
+            moved = true;
+        }
+
+        if (moved) {
+            render();
+            pushLocalPosition();
+        }
+    });
+
     render();
+
+
 })();

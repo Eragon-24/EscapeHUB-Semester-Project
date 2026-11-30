@@ -106,6 +106,8 @@ class OtherPlayersMovementControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"x\": 480, \"y\": 490}"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/game-sessions/{id}/player-position", session.id()))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -124,6 +126,43 @@ class OtherPlayersMovementControllerTest {
                         .principal(intruder))
                 .andExpect(status().isForbidden());
     }
+
+
+    @Test
+    void shouldFetchAuthenticatedPlayersOwnPositionViaHttp() throws Exception {
+        final Principal player1 = () -> "player1";
+
+        mockMvc.perform(put("/api/v1/game-sessions/{id}/player-position", session.id())
+                        .principal(player1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"x\": 480.0, \"y\": 490.0}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/game-sessions/{id}/player-position", session.id())
+                        .principal(player1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.x").value(480.0))
+                .andExpect(jsonPath("$.y").value(490.0));
+    }
+
+    @Test
+    void shouldReturnNoContentWhenPlayerHasNoSavedPosition() throws Exception {
+        final Principal player1 = () -> "player1";
+
+        mockMvc.perform(get("/api/v1/game-sessions/{id}/player-position", session.id())
+                        .principal(player1))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void shouldReturnForbiddenWhenNonParticipantRequestsOwnPosition() throws Exception {
+        final Principal intruder = () -> "intruder";
+
+        mockMvc.perform(get("/api/v1/game-sessions/{id}/player-position", session.id())
+                        .principal(intruder))
+                .andExpect(status().isForbidden());
+    }
+
 
     @Test
     void shouldReturnBadRequestWhenCoordinatesAreMissing() throws Exception {
