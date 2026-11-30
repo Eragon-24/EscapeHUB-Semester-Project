@@ -82,6 +82,34 @@ class PuzzleSubmissionControllerTest {
         return "/game-sessions/" + sessionId + "/puzzles/" + puzzleId + "/answer";
     }
 
+    private String actionPath(final UUID sessionId, final String puzzleId, final String actionId) {
+        return "/game-sessions/" + sessionId + "/puzzles/" + puzzleId + "/actions/" + actionId;
+    }
+
+    @Test
+    void orderedPuzzleEndpointRejectsWrongOrderAndCompletesAfterTheFullSequence() throws Exception {
+        mockMvc.perform(post(actionPath(session.id(), "control-panel", "inspect"))
+                        .with(user("alice")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"))
+                .andExpect(jsonPath("$.completedActions").value(0));
+
+        mockMvc.perform(post(actionPath(session.id(), "control-panel", "switch-on"))
+                        .with(user("alice")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(post(actionPath(session.id(), "control-panel", "turn-valve"))
+                        .with(user("bob")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(post(actionPath(session.id(), "control-panel", "inspect"))
+                        .with(user("alice")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        assertTrue(sharedState.snapshot(session.id(), "bob").completedPuzzleIds().contains("control-panel"));
+    }
+
     @Test
     void correctAnswerIsAcceptedAndReachesTheOtherParticipantsInRealTime() throws Exception {
         final List<SharedStateUpdate> bobsStream = new ArrayList<>();
@@ -191,5 +219,8 @@ class PuzzleSubmissionControllerTest {
         final String body = result.getResponse().getContentAsString();
         assertFalse(body.contains("483920"));
         assertFalse(body.contains("solution"));
+        assertEquals("true", com.jayway.jsonpath.JsonPath.read(body, "$[1].actionSequence").toString());
+        assertEquals(List.of("inspect", "switch-on", "turn-valve"),
+                com.jayway.jsonpath.JsonPath.read(body, "$[1].actions"));
     }
 }

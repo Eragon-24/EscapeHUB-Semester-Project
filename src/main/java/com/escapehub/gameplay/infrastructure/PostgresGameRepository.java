@@ -60,7 +60,9 @@ public class PostgresGameRepository implements GameRepository {
                     snapshot.sessionId()
             );
 
-            for (Map.Entry<String, String> entry : snapshot.attributes().entrySet()) {
+            final Map<String, String> attributes = new java.util.HashMap<>(snapshot.attributes());
+            attributes.put("game.currentRoomId", snapshot.currentRoomId());
+            for (Map.Entry<String, String> entry : attributes.entrySet()) {
                 jdbcTemplate.update(
                         """
                                 INSERT INTO game_attribute
@@ -72,19 +74,6 @@ public class PostgresGameRepository implements GameRepository {
                         entry.getValue()
                 );
             }
-
-            jdbcTemplate.update(
-                    """
-                            INSERT INTO game_attribute
-                                (session_id, attribute_key, attribute_value)
-                            VALUES (?, ?, ?)
-                            ON CONFLICT (session_id, attribute_key)
-                            DO UPDATE SET attribute_value = EXCLUDED.attribute_value
-                            """,
-                    snapshot.sessionId(),
-                    "game.currentRoomId",
-                    snapshot.currentRoomId()
-            );
             saveProgress(snapshot);
         });
 

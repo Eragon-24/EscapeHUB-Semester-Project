@@ -146,6 +146,49 @@ public class GameStateService {
         }
     }
 
+    /** Records a sequence action in session state and completes the puzzle only at the final correct step. */
+    public synchronized PuzzleActionProgress performPuzzleAction(
+            final String joinCode,
+            final String username,
+            final String puzzleId,
+            final List<String> requiredActions,
+            final String actionId,
+            final Set<ItemType> rewards) {
+        if (requiredActions == null || requiredActions.isEmpty()) {
+            throw new IllegalArgumentException("An action sequence must contain at least one action");
+        }
+        final String progressKey = "progress.puzzleActions." + puzzleId;
+        final Game game = requireGame(joinCode, username);
+        synchronized (game) {
+            final int total = requiredActions.size();
+            if (game.snapshot().completedPuzzleIds().contains(puzzleId)) {
+                return new PuzzleActionProgress(total, total, false, true, true);
+            }
+            final String storedProgress = game.snapshot().attributes().getOrDefault(progressKey, "0");
+            final int completedActions;
+            try {
+                completedActions = Integer.parseInt(storedProgress);
+            } catch (NumberFormatException e) {
+                throw new IllegalStateException("Puzzle action progress is invalid", e);
+            }
+            if (completedActions < 0 || completedActions >= total) {
+                throw new IllegalStateException("Puzzle action progress is outside the configured sequence");
+            }
+            if (!requiredActions.get(completedActions).equals(actionId)) {
+                return new PuzzleActionProgress(completedActions, total, false, false, false);
+            }
+
+            final int nextAction = completedActions + 1;
+            game.putAttribute(progressKey, Integer.toString(nextAction));
+            gameRepository.save(game);
+            final GameState actionState = game.snapshot();
+            publishUpdate(actionState, username, progressKey, Integer.toString(nextAction));
+            final boolean completed = nextAction == total
+                    && completePuzzle(joinCode, username, puzzleId, rewards).isPresent();
+            return new PuzzleActionProgress(nextAction, total, true, completed, false);
+        }
+    }
+
     private MutationResult mutateAttribute(
             final String joinCode, final String username, final String key, final String value) {
         final Game game = requireGame(joinCode, username);
