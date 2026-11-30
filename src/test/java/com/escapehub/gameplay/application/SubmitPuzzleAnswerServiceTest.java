@@ -93,9 +93,10 @@ class SubmitPuzzleAnswerServiceTest {
 
         service.submit(session.id(), "alice", "chest", CORRECT);
 
-        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY", "game.exitUnlocked"),
+        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY",
+                "progress.stages.exit", "game.exitUnlocked"),
                 bobsView.stream().map(SharedStateUpdate::key).toList());
-        assertEquals(List.of(1L, 2L, 3L), bobsView.stream().map(SharedStateUpdate::version).toList());
+        assertEquals(List.of(1L, 2L, 3L, 4L), bobsView.stream().map(SharedStateUpdate::version).toList());
         assertEquals("alice", bobsView.get(0).author());
     }
 
@@ -159,8 +160,8 @@ class SubmitPuzzleAnswerServiceTest {
         final PuzzleSubmissionResult again = service.submit(session.id(), "bob", "chest", CORRECT);
 
         assertEquals(Status.ALREADY_SOLVED, again.status());
-        assertEquals(3, received.size());
-        assertEquals(3, sharedState.snapshot(session.id(), "alice").version());
+        assertEquals(4, received.size());
+        assertEquals(4, sharedState.snapshot(session.id(), "alice").version());
         assertEquals("alice", received.get(0).author());
     }
 
@@ -243,7 +244,7 @@ class SubmitPuzzleAnswerServiceTest {
 
         assertEquals(1, accepted);
         assertEquals(attempts - 1, alreadySolved);
-        assertEquals(3, received.size());
+        assertEquals(4, received.size());
     }
 
     @Test
@@ -264,7 +265,7 @@ class SubmitPuzzleAnswerServiceTest {
         assertEquals(Set.of("chest"), saved.completedPuzzleIds());
         assertEquals(Set.of(ItemType.LAB_KEY), saved.collectedItems());
         assertTrue(saved.exitUnlocked());
-        assertEquals(3, saved.version());
+        assertEquals(4, saved.version());
     }
 
     /** Like the PostgreSQL repository: every read returns a new object, so only saved changes survive. */

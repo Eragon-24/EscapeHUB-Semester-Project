@@ -9,6 +9,10 @@ import java.util.UUID;
 /**
  * Shared journal entry representing a discovered clue within a game session.
  *
+ * <p>{@code sessionId} is the MissionRun/GameSession scope of a journal. Team members
+ * are authorized by the session participants; inventory items remain a separate
+ * gameplay state and must not be duplicated as evidence journal entries.</p>
+ *
  * @param id unique entry identifier
  * @param sessionId owning game session identifier
  * @param evidenceId catalog identifier of the unique clue (nullable for legacy entries)

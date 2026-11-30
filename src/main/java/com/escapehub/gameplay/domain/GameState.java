@@ -13,7 +13,8 @@ public record GameState(
         Set<String> completedPuzzleIds,
         Set<ItemType> collectedItems,
         boolean exitUnlocked,
-        long version) {
+        long version,
+        Set<String> activeStageIds) {
 
     public GameState {
         Objects.requireNonNull(sessionId, "Session id must not be null");
@@ -22,5 +23,22 @@ public record GameState(
         attributes = Map.copyOf(attributes);
         completedPuzzleIds = Set.copyOf(completedPuzzleIds);
         collectedItems = Set.copyOf(collectedItems);
+        activeStageIds = Set.copyOf(activeStageIds);
+    }
+
+    /**
+     * A state without any activated stage (US-026).
+     */
+    public GameState(
+            final UUID sessionId,
+            final String currentRoomId,
+            final GameStatus status,
+            final Map<String, String> attributes,
+            final Set<String> completedPuzzleIds,
+            final Set<ItemType> collectedItems,
+            final boolean exitUnlocked,
+            final long version) {
+        this(sessionId, currentRoomId, status, attributes, completedPuzzleIds, collectedItems, exitUnlocked,
+                version, Set.of());
     }
 }
