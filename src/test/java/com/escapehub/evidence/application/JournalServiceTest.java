@@ -3,6 +3,8 @@ package com.escapehub.evidence.application;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.escapehub.evidence.application.AddEvidenceCommand;
+import com.escapehub.evidence.application.DuplicateEvidenceException;
 import com.escapehub.evidence.domain.EvidenceEntry;
 import com.escapehub.evidence.infrastructure.InMemoryEvidenceRepository;
 import com.escapehub.gameplay.application.CreateGameSessionService;
@@ -122,5 +124,55 @@ class JournalServiceTest {
                 () -> journal.viewJournal("ZZZZZZ", "alice", null));
         assertThrows(IllegalArgumentException.class,
                 () -> journal.viewJournal(" ", "alice", null));
+    }
+
+    @Test
+    void participantAddsEvidenceThatCreatorAndParticipantSee() {
+        final GameSession session = createService.createSession("alice");
+        joinService.joinSession(session.joinCode(), "bob");
+
+        final EvidenceEntry added = journal.addEvidence(
+                session.joinCode(),
+                "bob",
+                new AddEvidenceCommand("LAB_NOTEBOOK", null, null, null));
+
+        assertEquals(session.id(), added.sessionId());
+        assertEquals("LAB_NOTEBOOK", added.evidenceId());
+        assertEquals(List.of(added),
+                journal.viewJournal(session.joinCode(), "alice", null));
+        assertEquals(List.of(added),
+                journal.viewJournal(session.joinCode(), "BOB", null));
+    }
+
+    @Test
+    void outsiderCannotViewOrAddEvidence() {
+        final GameSession session = createService.createSession("alice");
+
+        assertThrows(SecurityException.class,
+                () -> journal.viewJournal(session.joinCode(), "eve", null));
+        assertThrows(SecurityException.class,
+                () -> journal.addEvidence(
+                        session.joinCode(),
+                        "eve",
+                        new AddEvidenceCommand("LAB_NOTEBOOK", null, null, null)));
+    }
+
+    @Test
+    void duplicateEvidenceIsRejectedForEveryAuthorizedMember() {
+        final GameSession session = createService.createSession("alice");
+        joinService.joinSession(session.joinCode(), "bob");
+
+        journal.addEvidence(
+                session.joinCode(),
+                "alice",
+                new AddEvidenceCommand("LAB_NOTEBOOK", null, null, null));
+
+        assertThrows(DuplicateEvidenceException.class,
+                () -> journal.addEvidence(
+                        session.joinCode(),
+                        "bob",
+                        new AddEvidenceCommand(
+                                "LAB_NOTEBOOK", "Διαφορετικός τίτλος", null, null)));
+        assertEquals(1, journal.viewJournal(session.joinCode(), "bob", null).size());
     }
 }

@@ -17,6 +17,8 @@
     var statusElement = document.getElementById('shared-state-status');
     var listElement = document.getElementById('shared-state-list');
     var exitStatusElement = document.getElementById('exit-status');
+    var stageStatusElement = document.getElementById('stage-status');
+    var STAGE_NAMES = {exit: 'Έξοδος', 'lab-power': 'Τροφοδοσία εργαστηρίου'};
     var csrfToken = metaContent('_csrf');
     var csrfHeader = metaContent('_csrf_header');
 
@@ -26,6 +28,7 @@
     var exitUnlocked = false;
     var completedPuzzleIds = [];
     var collectedItems = [];
+    var activeStageIds = [];
     var version = 0;
     var listeners = [];
     var source = null;
@@ -79,6 +82,14 @@
     }
 
     function render() {
+        if (stageStatusElement) {
+            var names = activeStageIds.map(function (id) {
+                return STAGE_NAMES[id] || id;
+            });
+            stageStatusElement.textContent = names.length
+                ? 'Ενεργοποιημένα στάδια: ' + names.join(', ')
+                : 'Δεν έχει ενεργοποιηθεί ακόμα επόμενο στάδιο.';
+        }
         if (exitStatusElement) {
             exitStatusElement.textContent = exitUnlocked
                 ? 'Η έξοδος ξεκλειδώθηκε για όλη την ομάδα!'
@@ -122,6 +133,7 @@
         exitUnlocked = snapshot.exitUnlocked === true;
         completedPuzzleIds = Array.isArray(snapshot.completedPuzzleIds) ? snapshot.completedPuzzleIds : [];
         collectedItems = Array.isArray(snapshot.collectedItems) ? snapshot.collectedItems : [];
+        activeStageIds = Array.isArray(snapshot.activeStageIds) ? snapshot.activeStageIds : [];
         version = snapshotVersion;
         render();
         publishExitState();
@@ -159,6 +171,11 @@
                     if (itemIndex !== -1) {
                         collectedItems.splice(itemIndex, 1);
                     }
+                }
+            } else if (update.key.indexOf('progress.stages.') === 0 && update.value === 'true') {
+                var stageId = update.key.substring('progress.stages.'.length);
+                if (activeStageIds.indexOf(stageId) === -1) {
+                    activeStageIds.push(stageId);
                 }
             }
         }
@@ -214,6 +231,7 @@
                 exitUnlocked: exitUnlocked,
                 completedPuzzleIds: completedPuzzleIds.slice(),
                 collectedItems: collectedItems.slice(),
+                activeStageIds: activeStageIds.slice(),
                 values: Object.assign({}, state)
             };
         }

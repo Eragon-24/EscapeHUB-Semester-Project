@@ -94,6 +94,7 @@ class SharedStateControllerTest {
         assertEquals(List.of(
                 "progress.puzzles.chest",
                 "progress.items.LAB_KEY",
+                "progress.stages.exit",
                 "game.exitUnlocked"), bobsStream.stream().map(SharedStateUpdate::key).toList());
     }
 
