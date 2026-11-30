@@ -59,6 +59,7 @@ class PostgresGameRepositoryTest {
         game.putAttribute("inventory.silver-key", "true");
         game.completePuzzle("chest");
         game.collectItem(ItemType.LAB_KEY);
+        game.activateStage("exit");
         game.unlockExit();
 
         games.save(game);
@@ -74,6 +75,7 @@ class PostgresGameRepositoryTest {
         final Game game = new Game(sessionId);
         games.save(game);
         game.completePuzzle("chest");
+        game.activateStage("exit");
         game.putAttribute("inventory.lab-notebook", "true");
         game.unlockExit();
 

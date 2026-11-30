@@ -18,6 +18,7 @@ public class Game {
     private final Set<String> completedPuzzleIds = new HashSet<>();
     private final Set<ItemType> collectedItems = new HashSet<>();
     private boolean exitUnlocked;
+    private final Set<String> activeStageIds = new HashSet<>();
     private long version;
 
     public Game(final UUID sessionId) {
@@ -63,6 +64,7 @@ public class Game {
         game.completedPuzzleIds.addAll(state.completedPuzzleIds());
         game.collectedItems.addAll(state.collectedItems());
         game.exitUnlocked = state.exitUnlocked();
+        game.activeStageIds.addAll(state.activeStageIds());
         game.version = state.version();
         return game;
     }
@@ -121,6 +123,23 @@ public class Game {
         return true;
     }
 
+    /**
+     * US-026: activates a stage of the mission. A stage is activated only once.
+     *
+     * @param stageId the stage
+     * @return true if this call activated it, false if it was already active (nothing changes)
+     */
+    public synchronized boolean activateStage(final String stageId) {
+        if (stageId == null || stageId.isBlank()) {
+            throw new IllegalArgumentException("Stage id must not be blank");
+        }
+        final boolean changed = activeStageIds.add(stageId.trim());
+        if (changed) {
+            version++;
+        }
+        return changed;
+    }
+
     public synchronized GameState snapshot() {
         return new GameState(
                 sessionId,
@@ -130,6 +149,7 @@ public class Game {
                 completedPuzzleIds,
                 collectedItems,
                 exitUnlocked,
-                version);
+                version,
+                activeStageIds);
     }
 }
