@@ -1,13 +1,13 @@
 package com.escapehub.gameplay.application;
 
-import com.escapehub.gameplay.domain.ExitAccessService;
 import com.escapehub.gameplay.domain.Game;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.ItemType;
-import com.escapehub.gameplay.domain.RoomExit;
+import com.escapehub.gameplay.domain.MissionStage;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
+import com.escapehub.gameplay.domain.StageProgression;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -22,30 +23,45 @@ public class GameStateService {
 
     private static final String CURRENT_ROOM_KEY = "game.currentRoomId";
     private static final String EXIT_UNLOCKED_KEY = "game.exitUnlocked";
-    private static final RoomExit LABORATORY_EXIT = new RoomExit(
-            "LAB_EXIT",
-            "STORAGE_ROOM",
-            Set.of(ItemType.LAB_KEY),
-            Set.of("chest"));
+    private static final String STAGE_KEY_PREFIX = "progress.stages.";
 
     private final GameSessionRepository gameSessionRepository;
     private final SessionParticipantsRepository participantsRepository;
     private final GameRepository gameRepository;
     private final SessionUpdateChannel updateChannel;
     private final Clock clock;
-    private final ExitAccessService exitAccessService = new ExitAccessService();
+    private final StageProgression stageProgression;
 
+    /**
+     * Creates the service with the stages of the laboratory mission.
+     */
+    @Autowired
     public GameStateService(
             final GameSessionRepository gameSessionRepository,
             final SessionParticipantsRepository participantsRepository,
             final GameRepository gameRepository,
             final SessionUpdateChannel updateChannel,
             final Clock clock) {
+        this(gameSessionRepository, participantsRepository, gameRepository, updateChannel, clock,
+                StageProgression.laboratory());
+    }
+
+    /**
+     * Creates the service with the stages of a specific mission (US-026).
+     */
+    public GameStateService(
+            final GameSessionRepository gameSessionRepository,
+            final SessionParticipantsRepository participantsRepository,
+            final GameRepository gameRepository,
+            final SessionUpdateChannel updateChannel,
+            final Clock clock,
+            final StageProgression stageProgression) {
         this.gameSessionRepository = gameSessionRepository;
         this.participantsRepository = participantsRepository;
         this.gameRepository = gameRepository;
         this.updateChannel = updateChannel;
         this.clock = clock;
+        this.stageProgression = stageProgression;
     }
 
     public synchronized GameState enterGame(final String joinCode, final String username) {
@@ -94,10 +110,11 @@ public class GameStateService {
     }
 
     /**
-     * US-022/US-024: records a puzzle that the server has already validated as solved, grants its reward items and
-     * unlocks the exit when the exit's requirements are met. The check and all changes happen as one step (all
-     * mutations go through the synchronized methods of this service), so of several simultaneous calls exactly one
-     * succeeds. The new progress is persisted first and then published to the session.
+     * US-022/US-024/US-026: records a puzzle that the server has already validated as solved, grants its reward
+     * items and activates the stages whose requirements are now met (unlocking the exit when the stage says so).
+     * This is the only way a stage is activated. The check and all changes happen as one step (all mutations go
+     * through the synchronized methods of this service), so of several simultaneous calls exactly one succeeds. The
+     * new progress is persisted first and then published to the session.
      *
      * @param joinCode session join code
      * @param username participant whose validated answer solved the puzzle
@@ -122,7 +139,7 @@ public class GameStateService {
                     updates.add(new PendingUpdate(game.snapshot(), "progress.items." + item.name(), "true"));
                 }
             }
-            unlockExitIfRequirementsMet(game, updates);
+            activateReadyStages(game, updates);
             gameRepository.save(game);
             updates.forEach(update -> publishUpdate(update.state(), username, update.key(), update.value()));
             return Optional.of(game.snapshot());
@@ -197,14 +214,16 @@ public class GameStateService {
         return update;
     }
 
-    private void unlockExitIfRequirementsMet(final Game game, final List<PendingUpdate> updates) {
+    private void activateReadyStages(final Game game, final List<PendingUpdate> updates) {
         final GameState progress = game.snapshot();
-        final boolean requirementsMet = exitAccessService.checkAccess(
-                LABORATORY_EXIT,
-                progress.completedPuzzleIds(),
-                progress.collectedItems()).allowed();
-        if (requirementsMet && game.unlockExit()) {
-            updates.add(new PendingUpdate(game.snapshot(), EXIT_UNLOCKED_KEY, "true"));
+        for (final MissionStage stage : stageProgression.readyToActivate(
+                progress.completedPuzzleIds(), progress.collectedItems(), progress.activeStageIds())) {
+            if (game.activateStage(stage.id())) {
+                updates.add(new PendingUpdate(game.snapshot(), STAGE_KEY_PREFIX + stage.id(), "true"));
+            }
+            if (stage.unlocksExit() && game.unlockExit()) {
+                updates.add(new PendingUpdate(game.snapshot(), EXIT_UNLOCKED_KEY, "true"));
+            }
         }
     }
 

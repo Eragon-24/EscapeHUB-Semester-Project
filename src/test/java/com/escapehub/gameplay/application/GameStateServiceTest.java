@@ -157,16 +157,17 @@ class GameStateServiceTest {
         assertEquals(List.of(
                 "progress.puzzles.chest",
                 "progress.items.LAB_KEY",
+                "progress.stages.exit",
                 "game.exitUnlocked"), received.stream().map(SharedStateUpdate::key).toList());
-        assertEquals(List.of(1L, 2L, 3L), received.stream().map(SharedStateUpdate::version).toList());
+        assertEquals(List.of(1L, 2L, 3L, 4L), received.stream().map(SharedStateUpdate::version).toList());
 
         joinService.joinSession(session.joinCode(), "bob");
         assertTrue(gameService.enterGame(session.joinCode(), "bob").exitUnlocked());
         assertTrue(gameService
                 .completePuzzle(session.joinCode(), "alice", "chest", java.util.Set.of(ItemType.LAB_KEY))
                 .isEmpty());
-        assertEquals(3, gameService.enterGame(session.joinCode(), "alice").version());
-        assertEquals(3, received.size());
+        assertEquals(4, gameService.enterGame(session.joinCode(), "alice").version());
+        assertEquals(4, received.size());
     }
 
     @Test
