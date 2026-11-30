@@ -11,21 +11,16 @@ import java.util.regex.Pattern;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
-/**
- * US-015: validates requested shared-state changes and delegates every mutation to the US-013
- * GameStateService, which publishes the resulting update to the session's subscribers.
- */
 @Service
 public class SharedStateService {
 
-    /** Allowed state keys. */
     public static final Pattern KEY_PATTERN = Pattern.compile("[A-Za-z0-9._:-]{1,64}");
 
-    /** Longest allowed value. */
     public static final int MAX_VALUE_LENGTH = 1000;
 
-    /** Keys with this prefix carry puzzle progress and are published only by the server (US-022, US-024). */
     public static final String PROGRESS_KEY_PREFIX = "progress.";
+
+    public static final String INVENTORY_KEY_PREFIX = "inventory.";
 
     private static final Set<String> RESERVED_KEYS = Set.of(
             "game.currentRoomId",
@@ -38,14 +33,7 @@ public class SharedStateService {
     private final List<StateChangeRule> rules;
     private final RoomItemCatalog itemCatalog;
 
-    /**
-     * Creates the service.
-     *
-     * @param sessions session metadata
-     * @param participants session participants
-     * @param gameStates the US-013 game state service
-     * @param rules rules contributed by gameplay stories; may be empty
-     */
+
     public SharedStateService(
             final GameSessionRepository sessions,
             final SessionParticipantsRepository participants,
@@ -59,15 +47,6 @@ public class SharedStateService {
         this.itemCatalog = itemCatalog;
     }
 
-    /**
-     * Checks that the user belongs to an existing, active session.
-     *
-     * @param sessionId the session
-     * @param username the user
-     * @throws NoSuchElementException when the session does not exist
-     * @throws AccessDeniedException when the user is not a participant
-     * @throws IllegalStateException when the session is inactive
-     */
     public void requireParticipant(final UUID sessionId, final String username) {
         final GameSession session = sessions.findById(sessionId)
                 .orElseThrow(() -> new NoSuchElementException("Η συνεδρία δεν βρέθηκε."));
@@ -84,13 +63,6 @@ public class SharedStateService {
         }
     }
 
-    /**
-     * Returns the current official game state. The game is initialized on first access.
-     *
-     * @param sessionId the session
-     * @param username the requesting participant
-     * @return the current game state
-     */
     public GameState snapshot(final UUID sessionId, final String username) {
         final GameSession session = sessions.findById(sessionId)
                 .orElseThrow(() -> new NoSuchElementException("Η συνεδρία δεν βρέθηκε."));
@@ -102,20 +74,11 @@ public class SharedStateService {
         }
     }
 
-    /**
-     * Validates and applies a participant's requested attribute change, then publishes the accepted event.
-     *
-     * @param sessionId the session
-     * @param username the requesting participant
-     * @param key the attribute name
-     * @param value the requested value
-     * @return the exact event sent to subscribers
-     */
     public SharedStateUpdate applyChange(
             final UUID sessionId, final String username, final String key, final String value) {
         requireParticipant(sessionId, username);
         if (key == null || !KEY_PATTERN.matcher(key).matches() || RESERVED_KEYS.contains(key)
-                || key.startsWith(PROGRESS_KEY_PREFIX)) {
+                || key.startsWith(PROGRESS_KEY_PREFIX) || key.startsWith(INVENTORY_KEY_PREFIX)) {
             throw new StateChangeRejectedException("Μη έγκυρο κλειδί κατάστασης.");
         }
         if (value == null || value.length() > MAX_VALUE_LENGTH) {
@@ -136,7 +99,6 @@ public class SharedStateService {
         }
     }
 
-    /** Picks up a configured room item into the session-wide inventory exactly once. */
     public synchronized SharedStateUpdate interact(
             final UUID sessionId, final String username, final String objectId, final String action) {
         requireParticipant(sessionId, username);
@@ -151,7 +113,7 @@ public class SharedStateService {
             if (!"pickup".equalsIgnoreCase(action) && !"collect".equalsIgnoreCase(action)) {
                 throw new StateChangeRejectedException("Unsupported item action");
             }
-            final String inventoryKey = "inventory." + objectId;
+            final String inventoryKey = INVENTORY_KEY_PREFIX + objectId;
             if (current.attributes().containsKey(inventoryKey)) {
                 throw new StateChangeRejectedException("Item has already been picked up");
             }

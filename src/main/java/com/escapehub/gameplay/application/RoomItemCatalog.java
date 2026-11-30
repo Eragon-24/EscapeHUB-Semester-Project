@@ -8,7 +8,6 @@ import java.util.stream.Collectors;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
-/** Configurable list of collectible items available in a room. */
 @Component
 @ConfigurationProperties(prefix = "escapehub.game-items")
 public class RoomItemCatalog {
@@ -20,7 +19,6 @@ public class RoomItemCatalog {
     public RoomItemCatalog() {
     }
 
-    /** Convenience constructor retained for callers that configure one room with item IDs. */
     public RoomItemCatalog(final List<String> laboratoryItems) {
         this(Map.of("abandoned-laboratory", labelsFor(laboratoryItems)));
     }
@@ -62,6 +60,14 @@ public class RoomItemCatalog {
 
     public String displayName(final String roomId, final String itemId) {
         return rooms.getOrDefault(roomId, Map.of()).getOrDefault(itemId, itemId);
+    }
+
+    public String displayNameOf(final String itemId) {
+        return rooms.values().stream()
+                .map(items -> items.get(itemId))
+                .filter(name -> name != null)
+                .findFirst()
+                .orElseGet(() -> defaultDisplayName(itemId));
     }
 
     public boolean contains(final String roomId, final String itemId) {
