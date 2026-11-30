@@ -33,7 +33,6 @@ public class SharedStateService {
     private final List<StateChangeRule> rules;
     private final RoomItemCatalog itemCatalog;
 
-
     public SharedStateService(
             final GameSessionRepository sessions,
             final SessionParticipantsRepository participants,
@@ -99,6 +98,7 @@ public class SharedStateService {
         }
     }
 
+    /** Picks up a configured room item into the session-wide inventory exactly once. */
     public synchronized SharedStateUpdate interact(
             final UUID sessionId, final String username, final String objectId, final String action) {
         requireParticipant(sessionId, username);
