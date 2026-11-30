@@ -50,7 +50,8 @@ class UseItemInInteractionServiceTest {
                 sessionRepository,
                 participantsRepository,
                 gameStateService,
-                List.of());
+                List.of(),
+                new RoomItemCatalog());
         useItemService = new UseItemInInteractionService(
                 sessionRepository, sharedStateService, gameStateService);
     }
