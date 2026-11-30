@@ -113,6 +113,23 @@ public class Game {
         }
         return changed;
     }
+    public synchronized boolean hasItem(final ItemType item) {
+        if (item == null) {
+            return false;
+        }
+        return collectedItems.contains(item);
+    }
+
+    public synchronized boolean consumeItem(final ItemType item) {
+        if (item == null) {
+            throw new IllegalArgumentException("Item must not be null");
+        }
+        final boolean changed = collectedItems.remove(item);
+        if (changed) {
+            version++;
+        }
+        return changed;
+    }
 
     public synchronized boolean unlockExit() {
         if (exitUnlocked) {
