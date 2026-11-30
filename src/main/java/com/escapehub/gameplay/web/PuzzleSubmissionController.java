@@ -1,7 +1,9 @@
 package com.escapehub.gameplay.web;
 
+import com.escapehub.gameplay.application.PuzzleActionSubmissionResult;
 import com.escapehub.gameplay.application.PuzzleSubmissionResult;
 import com.escapehub.gameplay.application.SharedStateService;
+import com.escapehub.gameplay.application.SubmitPuzzleActionService;
 import com.escapehub.gameplay.application.SubmitPuzzleAnswerService;
 import com.escapehub.puzzle.application.PuzzleCatalog;
 import java.security.Principal;
@@ -19,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * US-022: lets a participant see the puzzles of their session and submit answers to them.
+ * US-022/US-025: lets a participant view puzzles and submit answers or ordered puzzle actions.
  *
  * <p>The answer is always checked on the server; the response only tells the participant whether it was accepted.
  * The puzzle's solution is never sent to the client.</p>
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PuzzleSubmissionController {
 
     private final SubmitPuzzleAnswerService submitService;
+    private final SubmitPuzzleActionService actionService;
     private final SharedStateService sharedState;
     private final PuzzleCatalog catalog;
 
@@ -40,15 +43,17 @@ public class PuzzleSubmissionController {
      */
     public PuzzleSubmissionController(
             final SubmitPuzzleAnswerService submitService,
+            final SubmitPuzzleActionService actionService,
             final SharedStateService sharedState,
             final PuzzleCatalog catalog) {
         this.submitService = submitService;
+        this.actionService = actionService;
         this.sharedState = sharedState;
         this.catalog = catalog;
     }
 
     /**
-     * Lists the puzzles the participant can attempt (id and prompt only, never the solution).
+     * Lists puzzle prompts and available action choices without exposing answers or their required order.
      *
      * @param sessionId the participant's game session
      * @param principal the authenticated user
@@ -57,7 +62,13 @@ public class PuzzleSubmissionController {
     @GetMapping("/game-sessions/{sessionId}/puzzles")
     public List<PuzzleView> puzzles(@PathVariable final UUID sessionId, final Principal principal) {
         sharedState.requireParticipant(sessionId, principal.getName());
-        return catalog.findAll().stream().map(p -> new PuzzleView(p.id(), p.prompt())).toList();
+        return catalog.findAll().stream()
+                .map(p -> new PuzzleView(
+                        p.id(),
+                        p.prompt(),
+                        p.isActionSequencePuzzle(),
+                        p.requiredActions().stream().distinct().sorted().toList()))
+                .toList();
     }
 
     /**
@@ -76,6 +87,16 @@ public class PuzzleSubmissionController {
             @RequestParam final String answer,
             final Principal principal) {
         return submitService.submit(sessionId, principal.getName(), puzzleId, answer);
+    }
+
+    /** Submits one action in the configured sequence for an ordered puzzle. */
+    @PostMapping("/game-sessions/{sessionId}/puzzles/{puzzleId}/actions/{actionId}")
+    public PuzzleActionSubmissionResult submitAction(
+            @PathVariable final UUID sessionId,
+            @PathVariable final String puzzleId,
+            @PathVariable final String actionId,
+            final Principal principal) {
+        return actionService.submit(sessionId, principal.getName(), puzzleId, actionId);
     }
 
     /**
@@ -100,12 +121,18 @@ public class PuzzleSubmissionController {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
     }
 
+    /** Maps unsupported puzzle operations to 400. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> badRequest(final IllegalArgumentException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
+    }
+
     /**
      * A puzzle as shown to the players.
      *
      * @param id the puzzle id
      * @param prompt the question
      */
-    public record PuzzleView(String id, String prompt) {
+    public record PuzzleView(String id, String prompt, boolean actionSequence, List<String> actions) {
     }
 }

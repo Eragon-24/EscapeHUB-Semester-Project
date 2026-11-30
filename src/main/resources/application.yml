@@ -24,6 +24,12 @@ management:
     health:
       show-details: never
 
+escapehub:
+  game-items:
+    rooms:
+      abandoned-laboratory:
+        lab-notebook: Laboratory notebook
+
 info:
   app:
     name: EscapeHub

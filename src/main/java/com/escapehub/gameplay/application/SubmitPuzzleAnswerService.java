@@ -69,6 +69,9 @@ public class SubmitPuzzleAnswerService {
         sharedState.requireParticipant(sessionId, username);
         final PuzzleDefinition puzzle = catalog.findById(puzzleId)
                 .orElseThrow(() -> new NoSuchElementException("Ο γρίφος δεν βρέθηκε."));
+        if (puzzle.isActionSequencePuzzle()) {
+            return PuzzleSubmissionResult.rejected(puzzle.id());
+        }
         // snapshot() also initializes the game of the session when needed
         if (sharedState.snapshot(sessionId, username).completedPuzzleIds().contains(puzzle.id())) {
             return PuzzleSubmissionResult.alreadySolved(puzzle.id());
