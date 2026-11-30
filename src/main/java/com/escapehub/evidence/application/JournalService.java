@@ -94,6 +94,15 @@ public class JournalService {
         final String resolvedSource = resolveText(command.source(), definition.defaultSource());
         final String fullDescription = baseDescription + " (Πηγή: " + resolvedSource + ")";
 
+        if (resolvedTitle.length() > 200) {
+            throw new InvalidEvidenceException(
+                    "Ο τίτλος του στοιχείου δεν μπορεί να υπερβαίνει τους 200 χαρακτήρες.");
+        }
+        if (fullDescription.length() > 2000) {
+            throw new InvalidEvidenceException(
+                    "Η περιγραφή του στοιχείου δεν μπορεί να υπερβαίνει τους 2000 χαρακτήρες.");
+        }
+
         final EvidenceEntry entry = new EvidenceEntry(
                 UUID.randomUUID(),
                 session.id(),
