@@ -64,6 +64,15 @@ class StageProgressionTest {
     }
 
     @Test
+    void laboratoryActivatesThePowerStageAfterTheControlPanel() {
+        final List<MissionStage> stages = StageProgression.laboratory()
+                .readyToActivate(Set.of("control-panel"), Set.of(), Set.of());
+
+        assertEquals(List.of("lab-power"), stages.stream().map(MissionStage::id).toList());
+        assertFalse(stages.get(0).unlocksExit());
+    }
+
+    @Test
     void invalidDefinitionsAreRejected() {
         assertThrows(IllegalArgumentException.class,
                 () -> new MissionStage("free", Set.of(), Set.of(), false));

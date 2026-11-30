@@ -18,7 +18,7 @@
     var listElement = document.getElementById('shared-state-list');
     var exitStatusElement = document.getElementById('exit-status');
     var stageStatusElement = document.getElementById('stage-status');
-    var STAGE_NAMES = {exit: 'Έξοδος'};
+    var STAGE_NAMES = {exit: 'Έξοδος', 'lab-power': 'Τροφοδοσία εργαστηρίου'};
     var csrfToken = metaContent('_csrf');
     var csrfHeader = metaContent('_csrf_header');
 

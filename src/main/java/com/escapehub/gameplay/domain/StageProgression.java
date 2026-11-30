@@ -30,13 +30,15 @@ public final class StageProgression {
     }
 
     /**
-     * The stages of the laboratory mission: solving the chest puzzle and collecting its key activates the exit.
+     * The stages of the laboratory mission: solving the chest puzzle and collecting its key activates the exit,
+     * and completing the control panel sequence (US-025) activates the laboratory power.
      *
      * @return the laboratory progression
      */
     public static StageProgression laboratory() {
         return new StageProgression(List.of(
-                new MissionStage("exit", Set.of("chest"), Set.of(ItemType.LAB_KEY), true)));
+                new MissionStage("exit", Set.of("chest"), Set.of(ItemType.LAB_KEY), true),
+                new MissionStage("lab-power", Set.of("control-panel"), Set.of(), false)));
     }
 
     /**

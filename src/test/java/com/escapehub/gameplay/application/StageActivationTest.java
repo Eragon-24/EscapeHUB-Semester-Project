@@ -142,6 +142,35 @@ class StageActivationTest {
     }
 
     @Test
+    void completingTheControlPanelSequenceActivatesTheLaboratoryPowerStageOnly() {
+        final SubmitPuzzleActionService actions =
+                new SubmitPuzzleActionService(sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
+
+        actions.submit(session.id(), "alice", "control-panel", "switch-on");
+        actions.submit(session.id(), "bob", "control-panel", "turn-valve");
+        assertTrue(state().activeStageIds().isEmpty());
+        final List<String> keys = publishedKeys();
+        actions.submit(session.id(), "alice", "control-panel", "inspect");
+        actions.submit(session.id(), "alice", "control-panel", "inspect");
+
+        assertEquals(Set.of("lab-power"), state().activeStageIds());
+        assertFalse(state().exitUnlocked());
+        assertEquals(List.of("progress.puzzleActions.control-panel", "progress.puzzles.control-panel",
+                "progress.stages.lab-power"), keys);
+    }
+
+    @Test
+    void wrongActionOrderActivatesNothing() {
+        final SubmitPuzzleActionService actions =
+                new SubmitPuzzleActionService(sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
+
+        actions.submit(session.id(), "alice", "control-panel", "inspect");
+        actions.submit(session.id(), "alice", "control-panel", "turn-valve");
+
+        assertTrue(state().activeStageIds().isEmpty());
+    }
+
+    @Test
     void aStageThatNeedsTwoPuzzlesWaitsForBoth() {
         final GameStateService combined = new GameStateService(sessions, participants,
                 new InMemoryGameRepository(), channel, Clock.systemUTC(),
