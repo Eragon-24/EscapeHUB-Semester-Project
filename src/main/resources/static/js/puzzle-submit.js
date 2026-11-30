@@ -13,6 +13,21 @@
     var csrfHeader = metaContent('_csrf_header');
     var forms = {};
 
+    window.EscapeHubFocusPuzzle = function (puzzleId) {
+        var parts = forms[puzzleId];
+        if (!parts) {
+            return false;
+        }
+
+        var input = parts.form.querySelector('input[name="answer"]');
+        if (!input) {
+            return false;
+        }
+
+        input.scrollIntoView({behavior: 'smooth', block: 'center'});
+        input.focus();
+        return true;
+    };
     function metaContent(name) {
         var meta = document.querySelector('meta[name="' + name + '"]');
         return meta ? meta.getAttribute('content') : null;

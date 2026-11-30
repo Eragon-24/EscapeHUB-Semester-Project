@@ -13,6 +13,7 @@ import com.escapehub.gameplay.domain.StageProgression;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -201,24 +202,33 @@ public class GameStateService {
         }
     }
 
-    /** Records a sequence action in session state and completes the puzzle only at the final correct step. */
+    /** Records sequence actions and requires the configured number of distinct contributors. */
     public synchronized PuzzleActionProgress performPuzzleAction(
             final String joinCode,
             final String username,
             final String puzzleId,
             final List<String> requiredActions,
+            final int requiredDistinctPlayers,
             final String actionId,
             final Set<ItemType> rewards) {
         if (requiredActions == null || requiredActions.isEmpty()) {
             throw new IllegalArgumentException("An action sequence must contain at least one action");
         }
+        if (requiredDistinctPlayers < 1) {
+            throw new IllegalArgumentException("Required distinct players must be at least one");
+        }
+
         final String progressKey = "progress.puzzleActions." + puzzleId;
+        final String contributorsKey = progressKey + ".contributors";
+        final String normalizedUsername = username.trim().toLowerCase(Locale.ROOT);
         final Game game = requireGame(joinCode, username);
+
         synchronized (game) {
             final int total = requiredActions.size();
             if (game.snapshot().completedPuzzleIds().contains(puzzleId)) {
-                return new PuzzleActionProgress(total, total, false, true, true);
+                return new PuzzleActionProgress(total, total, false, true, true, false);
             }
+
             final String storedProgress = game.snapshot().attributes().getOrDefault(progressKey, "0");
             final int completedActions;
             try {
@@ -226,21 +236,64 @@ public class GameStateService {
             } catch (NumberFormatException e) {
                 throw new IllegalStateException("Puzzle action progress is invalid", e);
             }
-            if (completedActions < 0 || completedActions >= total) {
+
+            if (completedActions < 0 || completedActions > total) {
                 throw new IllegalStateException("Puzzle action progress is outside the configured sequence");
             }
-            if (!requiredActions.get(completedActions).equals(actionId)) {
-                return new PuzzleActionProgress(completedActions, total, false, false, false);
+
+            final boolean sequenceAlreadyComplete = completedActions == total;
+            final String expectedAction = requiredActions.get(
+                    sequenceAlreadyComplete ? total - 1 : completedActions);
+
+            if (!expectedAction.equals(actionId)) {
+                return new PuzzleActionProgress(
+                        completedActions, total, false, false, false, false);
             }
 
-            final int nextAction = completedActions + 1;
-            game.putAttribute(progressKey, Integer.toString(nextAction));
-            gameRepository.save(game);
-            final GameState actionState = game.snapshot();
-            publishUpdate(actionState, username, progressKey, Integer.toString(nextAction));
-            final boolean completed = nextAction == total
-                    && completePuzzle(joinCode, username, puzzleId, rewards).isPresent();
-            return new PuzzleActionProgress(nextAction, total, true, completed, false);
+            final Set<String> contributors = new LinkedHashSet<>();
+            final String storedContributors =
+                    game.snapshot().attributes().getOrDefault(contributorsKey, "");
+
+            if (!storedContributors.isBlank()) {
+                for (final String contributor : storedContributors.split(",")) {
+                    if (!contributor.isBlank()) {
+                        contributors.add(contributor.trim().toLowerCase(Locale.ROOT));
+                    }
+                }
+            }
+
+            final boolean newContributor = contributors.add(normalizedUsername);
+            final int nextAction = sequenceAlreadyComplete ? total : completedActions + 1;
+
+            if (!sequenceAlreadyComplete) {
+                game.putAttribute(progressKey, Integer.toString(nextAction));
+            }
+            if (newContributor) {
+                game.putAttribute(contributorsKey, String.join(",", contributors));
+            }
+
+            if (!sequenceAlreadyComplete || newContributor) {
+                gameRepository.save(game);
+                final GameState actionState = game.snapshot();
+
+                if (!sequenceAlreadyComplete) {
+                    publishUpdate(actionState, username, progressKey, Integer.toString(nextAction));
+                }
+                if (newContributor) {
+                    publishUpdate(
+                            actionState, username, contributorsKey, String.join(",", contributors));
+                }
+            }
+
+            if (nextAction == total && contributors.size() >= requiredDistinctPlayers) {
+                final boolean completed =
+                        completePuzzle(joinCode, username, puzzleId, rewards).isPresent();
+                return new PuzzleActionProgress(total, total, true, completed, false, false);
+            }
+
+            final boolean waitingForPlayers = nextAction == total;
+            return new PuzzleActionProgress(
+                    nextAction, total, true, false, false, waitingForPlayers);
         }
     }
 

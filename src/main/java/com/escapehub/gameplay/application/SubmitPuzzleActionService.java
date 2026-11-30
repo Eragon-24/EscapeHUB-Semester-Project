@@ -50,6 +50,7 @@ public class SubmitPuzzleActionService {
                 username.trim(),
                 puzzle.id(),
                 puzzle.requiredActions(),
+                puzzle.requiredDistinctPlayers(),
                 actionId,
                 REWARDS.getOrDefault(puzzle.id(), Set.of()));
         final PuzzleActionSubmissionResult.Status status;
@@ -63,6 +64,9 @@ public class SubmitPuzzleActionService {
         } else if (progress.completed()) {
             status = PuzzleActionSubmissionResult.Status.COMPLETED;
             message = "The sequence is correct. Puzzle solved.";
+        } else if (progress.waitingForPlayers()) {
+            status = PuzzleActionSubmissionResult.Status.WAITING_FOR_PLAYERS;
+            message = "The sequence is complete. Waiting for another player to contribute.";
         } else {
             status = PuzzleActionSubmissionResult.Status.ACCEPTED;
             message = "Correct action. Continue the sequence.";

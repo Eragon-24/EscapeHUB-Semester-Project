@@ -13,6 +13,7 @@ public record PuzzleActionSubmissionResult(
     public enum Status {
         /** The action was correct, but more actions are required. */
         ACCEPTED,
+        WAITING_FOR_PLAYERS,
         /** The action was out of order and made no state change. */
         REJECTED,
         /** This action completed the whole sequence and solved the puzzle. */

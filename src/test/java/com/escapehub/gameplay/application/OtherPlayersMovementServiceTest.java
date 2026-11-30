@@ -178,4 +178,39 @@ class OtherPlayersMovementServiceTest {
                 () -> service.getOtherPlayersPositions(session.id(), "player1")
         );
     }
+
+
+    @Test
+    void shouldReturnPlayersOwnLastKnownPosition() {
+        final PlayerPosition player1Position = new PlayerPosition(480, 490);
+        final PlayerPosition player2Position = new PlayerPosition(520, 360);
+
+        service.updatePlayerPosition(session.id(), "player1", player1Position);
+        service.updatePlayerPosition(session.id(), "player2", player2Position);
+
+        assertEquals(
+                java.util.Optional.of(player1Position),
+                service.getPlayerPosition(session.id(), "player1")
+        );
+        assertEquals(
+                java.util.Optional.of(player2Position),
+                service.getPlayerPosition(session.id(), "player2")
+        );
+    }
+
+    @Test
+    void shouldReturnEmptyWhenPlayerHasNoSavedPosition() {
+        assertTrue(
+                service.getPlayerPosition(session.id(), "player1").isEmpty()
+        );
+    }
+
+    @Test
+    void shouldRejectPlayerPositionRequestFromNonParticipant() {
+        assertThrows(
+                SecurityException.class,
+                () -> service.getPlayerPosition(session.id(), "intruder")
+        );
+    }
+
 }

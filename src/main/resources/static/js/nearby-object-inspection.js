@@ -10,6 +10,7 @@
             this.pending = false;
             this.interactionDistance = 75;
             this.notebook = { x: 293, y: 223, id: 'Παλιό Σημειωματάριο', name: 'Σημειωματάριο' };
+            this.chest = { left: 680, right: 820, top: 195, bottom: 305 };
             if (!this.canvas || !this.dialog) return;
             this.createInteractionPrompt();
             this.closeButton.addEventListener('click', () => this.dialog.close());
@@ -21,7 +22,14 @@
                     event.target.tagName === 'TEXTAREA')) return;
                 if (event.code !== 'KeyE') return;
                 event.preventDefault();
-                if (this.isPlayerNearNotebook()) this.requestInspection(this.notebook.id);
+
+                if (this.isPlayerNearNotebook()) {
+                    this.requestInspection(this.notebook.id);
+                } else if (this.isPlayerNearChest()) {
+                    if (typeof window.EscapeHubFocusPuzzle === 'function') {
+                        window.EscapeHubFocusPuzzle('chest');
+                    }
+                }
             });
             this.updateInterval = window.setInterval(() => this.updateInteractionPrompt(), 100);
             this.updateInteractionPrompt();
@@ -42,12 +50,29 @@
             const dx = player.x - closestX, dy = player.y - closestY;
             return Math.sqrt(dx * dx + dy * dy) <= this.interactionDistance;
         }
+        isPlayerNearChest() {
+            if (typeof window.escapeHubGetPlayerPosition !== 'function') return false;
+            const player = window.escapeHubGetPlayerPosition();
+            const closestX = Math.max(this.chest.left, Math.min(player.x, this.chest.right));
+            const closestY = Math.max(this.chest.top, Math.min(player.y, this.chest.bottom));
+            const dx = player.x - closestX, dy = player.y - closestY;
+            return Math.sqrt(dx * dx + dy * dy) <= this.interactionDistance;
+        }
         updateInteractionPrompt() {
             if (this.dialog.open || this.pending) {
                 this.prompt.hidden = true;
                 return;
             }
-            this.prompt.hidden = !this.isPlayerNearNotebook();
+
+            if (this.isPlayerNearNotebook()) {
+                this.prompt.textContent = 'E - Inspect notebook';
+                this.prompt.hidden = false;
+            } else if (this.isPlayerNearChest()) {
+                this.prompt.textContent = 'E - Open chest puzzle';
+                this.prompt.hidden = false;
+            } else {
+                this.prompt.hidden = true;
+            }
         }
         requestInspection(objectId) {
             if (this.pending || this.dialog.open || !this.isPlayerNearNotebook()) return;
