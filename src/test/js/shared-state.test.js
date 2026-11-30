@@ -104,7 +104,7 @@ test('adds collected item when receiving progress.items.* update with value true
         value: 'true'
     });
 
-    assert.deepEqual(h.sharedState.current().collectedItems, ['OFFICE_KEY', 'STORAGE_KEY']);
+    assert.deepEqual(Array.from(h.sharedState.current().collectedItems), ['OFFICE_KEY', 'STORAGE_KEY']);
 });
 
 test('removes consumed item from collectedItems when receiving progress.items.* update with value false', () => {
@@ -121,5 +121,5 @@ test('removes consumed item from collectedItems when receiving progress.items.* 
         value: 'false'
     });
 
-    assert.deepEqual(h.sharedState.current().collectedItems, ['OFFICE_KEY']);
+    assert.deepEqual(Array.from(h.sharedState.current().collectedItems), ['OFFICE_KEY']);
 });
