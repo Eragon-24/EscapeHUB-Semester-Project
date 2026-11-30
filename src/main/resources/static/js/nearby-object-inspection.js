@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
     'use strict';
     class NearbyObjectInspection {
         constructor() {
@@ -9,7 +9,7 @@
             this.objectDescription = document.getElementById('inspection-object-description');
             this.pending = false;
             this.interactionDistance = 75;
-            this.notebook = { x: 293, y: 223, id: 'Παλιό Σημειωματάριο', name: 'Σημειωματάριο' };
+            this.notebook = { x: 293, y: 223, id: 'Ξ Ξ±Ξ»ΞΉΟ Ξ£Ξ·ΞΌΞµΞΉΟ‰ΞΌΞ±Ο„Ξ¬ΟΞΉΞΏ', name: 'Ξ£Ξ·ΞΌΞµΞΉΟ‰ΞΌΞ±Ο„Ξ¬ΟΞΉΞΏ' };
             this.chest = { left: 680, right: 820, top: 195, bottom: 305 };
             if (!this.canvas || !this.dialog) return;
             this.createInteractionPrompt();
@@ -37,7 +37,7 @@
         createInteractionPrompt() {
             this.prompt = document.createElement('div');
             this.prompt.className = 'interaction-prompt';
-            this.prompt.textContent = 'E — Εξέταση ' + this.notebook.name;
+            this.prompt.textContent = 'E β€” Ξ•ΞΎΞ­Ο„Ξ±ΟƒΞ· ' + this.notebook.name;
             this.prompt.hidden = true;
             this.canvas.insertAdjacentElement('afterend', this.prompt);
         }
@@ -65,7 +65,7 @@
             }
 
             if (this.isPlayerNearNotebook()) {
-                this.prompt.textContent = 'E - Inspect notebook';
+                this.prompt.textContent = 'E — Εξέταση Σημειωματάριο';
                 this.prompt.hidden = false;
             } else if (this.isPlayerNearChest()) {
                 this.prompt.textContent = 'E - Open chest puzzle';
@@ -78,22 +78,22 @@
             if (this.pending || this.dialog.open || !this.isPlayerNearNotebook()) return;
             this.pending = true;
             this.prompt.hidden = true;
-            this.objectName.textContent = 'Εξέταση αντικειμένου';
-            this.objectDescription.textContent = 'Έλεγχος...';
+            this.objectName.textContent = 'Ξ•ΞΎΞ­Ο„Ξ±ΟƒΞ· Ξ±Ξ½Ο„ΞΉΞΊΞµΞΉΞΌΞ­Ξ½ΞΏΟ…';
+            this.objectDescription.textContent = 'ΞΞ»ΞµΞ³Ο‡ΞΏΟ‚...';
             this.dialog.showModal();
             fetch('/api/room/objects/' + encodeURIComponent(objectId) + '/inspection')
                 .then((response) => {
-                    if (!response.ok) throw new Error('Δεν ήταν δυνατή η εξέταση αυτού του αντικειμένου.');
+                    if (!response.ok) throw new Error('Ξ”ΞµΞ½ Ξ®Ο„Ξ±Ξ½ Ξ΄Ο…Ξ½Ξ±Ο„Ξ® Ξ· ΞµΞΎΞ­Ο„Ξ±ΟƒΞ· Ξ±Ο…Ο„ΞΏΟ Ο„ΞΏΟ… Ξ±Ξ½Ο„ΞΉΞΊΞµΞΉΞΌΞ­Ξ½ΞΏΟ….');
                     return response.json();
                 })
                 .then((result) => {
                     if (typeof result.name !== 'string' || typeof result.description !== 'string')
-                        throw new Error('Μη έγκυρη απάντηση από τον διακομιστή.');
+                        throw new Error('ΞΞ· Ξ­Ξ³ΞΊΟ…ΟΞ· Ξ±Ο€Ξ¬Ξ½Ο„Ξ·ΟƒΞ· Ξ±Ο€Ο Ο„ΞΏΞ½ Ξ΄ΞΉΞ±ΞΊΞΏΞΌΞΉΟƒΟ„Ξ®.');
                     this.objectName.textContent = result.name;
                     this.objectDescription.textContent = result.description;
                 })
                 .catch((error) => {
-                    this.objectName.textContent = 'Δεν ήταν δυνατή η εξέταση';
+                    this.objectName.textContent = 'Ξ”ΞµΞ½ Ξ®Ο„Ξ±Ξ½ Ξ΄Ο…Ξ½Ξ±Ο„Ξ® Ξ· ΞµΞΎΞ­Ο„Ξ±ΟƒΞ·';
                     this.objectDescription.textContent = error.message;
                 })
                 .finally(() => { this.pending = false; });
@@ -105,3 +105,4 @@
         document.addEventListener('DOMContentLoaded', () => new NearbyObjectInspection());
     }
 })();
+
