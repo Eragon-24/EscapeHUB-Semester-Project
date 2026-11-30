@@ -61,6 +61,11 @@ class JournalSecurityIntegrationTest {
                         .content("{\"evidenceId\": \"LAB_NOTEBOOK\"}"))
                 .andExpect(status().isForbidden());
 
+        // Outsider receives 403 Forbidden for GET as well
+        mockMvc.perform(get("/game-sessions/{joinCode}/journal", session.joinCode())
+                        .with(user("eve")))
+                .andExpect(status().isForbidden());
+
         // Active participant adds eligible evidence -> 201 Created
         mockMvc.perform(post("/game-sessions/{joinCode}/journal", session.joinCode())
                         .with(user("bob"))
