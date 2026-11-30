@@ -148,10 +148,17 @@
                 if (completedPuzzleIds.indexOf(puzzleId) === -1) {
                     completedPuzzleIds.push(puzzleId);
                 }
-            } else if (update.key.indexOf('progress.items.') === 0 && update.value === 'true') {
+            } else if (update.key.indexOf('progress.items.') === 0) {
                 var item = update.key.substring('progress.items.'.length);
-                if (collectedItems.indexOf(item) === -1) {
-                    collectedItems.push(item);
+                if (update.value === 'true') {
+                    if (collectedItems.indexOf(item) === -1) {
+                        collectedItems.push(item);
+                    }
+                } else if (update.value === 'false') {
+                    var itemIndex = collectedItems.indexOf(item);
+                    if (itemIndex !== -1) {
+                        collectedItems.splice(itemIndex, 1);
+                    }
                 }
             }
         }
