@@ -111,6 +111,18 @@ class InventoryServiceTest {
     }
 
     @Test
+    void aNewRunOfTheSamePlayersStartsWithItsOwnEmptyInventory() {
+        sharedState.interact(session.id(), "alice", "lab-notebook", "pickup");
+
+        final GameSession nextRun = new CreateGameSessionService(sessions).createSession("alice");
+
+        assertEquals(0, inventory.getInventory(nextRun.id(), "alice").count());
+        sharedState.interact(nextRun.id(), "alice", "lab-notebook", "pickup");
+        assertEquals(1, inventory.getInventory(nextRun.id(), "alice").count());
+        assertEquals(1, inventory.getInventory(session.id(), "alice").count());
+    }
+
+    @Test
     void keyItemsOfTheGameProgressAreListedToo() {
         final Game game = new Game(session.id());
         game.collectItem(ItemType.LAB_KEY);
