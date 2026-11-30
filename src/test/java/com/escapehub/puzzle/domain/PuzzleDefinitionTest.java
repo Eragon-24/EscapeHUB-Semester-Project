@@ -33,6 +33,7 @@ class PuzzleDefinitionTest {
         assertEquals(2, catalog.findAll().size());
         assertTrue(catalog.findById("chest").isPresent());
         assertTrue(catalog.findById("control-panel").orElseThrow().isActionSequencePuzzle());
+        assertEquals(2, catalog.findById("control-panel").orElseThrow().requiredDistinctPlayers());
         assertTrue(catalog.findById("nope").isEmpty());
     }
 
@@ -42,5 +43,19 @@ class PuzzleDefinitionTest {
                 () -> new PuzzleDefinition("panel", "Panel", "Prompt", java.util.List.of("turn valve")));
         assertThrows(IllegalArgumentException.class,
                 () -> new PuzzleDefinition("panel", "Panel", "Prompt", java.util.List.of()));
+    }
+
+    @Test
+    void oldConstructorsDefaultToOneRequiredPlayer() {
+        final PuzzleDefinition puzzle = new PuzzleDefinition("chest", "Question", "42");
+
+        assertEquals(1, puzzle.requiredDistinctPlayers());
+    }
+
+    @Test
+    void cooperativePuzzleRequiresAtLeastOnePlayer() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new PuzzleDefinition(
+                        "panel", "Panel", "Prompt", java.util.List.of("inspect"), 0));
     }
 }

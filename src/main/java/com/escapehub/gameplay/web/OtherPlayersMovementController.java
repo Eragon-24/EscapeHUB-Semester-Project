@@ -58,6 +58,32 @@ public class OtherPlayersMovementController {
         }
     }
 
+
+    /**
+     * Returns the authenticated participant's last known room coordinates.
+     *
+     * @param sessionId unique session identifier
+     * @param principal authenticated user
+     * @return 200 OK with the saved position, or 204 No Content if no position exists
+     */
+    @GetMapping("/api/v1/game-sessions/{sessionId}/player-position")
+    public ResponseEntity<?> getPlayerPosition(
+            @PathVariable("sessionId") final UUID sessionId,
+            final Principal principal) {
+        if (!isAuthenticated(principal)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        try {
+            return otherPlayersMovementService
+                    .getPlayerPosition(sessionId, principal.getName())
+                    .map(ResponseEntity::ok)
+                    .orElseGet(() -> ResponseEntity.noContent().build());
+        } catch (final RuntimeException exception) {
+            return mapException(exception);
+        }
+    }
+
+
     /**
      * Updates the authenticated participant's current room coordinates.
      *
