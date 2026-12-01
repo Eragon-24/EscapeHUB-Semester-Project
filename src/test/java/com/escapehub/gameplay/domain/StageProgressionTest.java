@@ -84,7 +84,7 @@ class StageProgressionTest {
 
     @Test
     void gameActivatesAStageOnlyOnceAndKeepsItInItsState() {
-        final Game game = new Game(UUID.randomUUID());
+        final Game game = new Game(UUID.randomUUID(), UUID.randomUUID());
 
         assertTrue(game.activateStage("exit"));
         assertFalse(game.activateStage("exit"));

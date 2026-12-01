@@ -12,6 +12,7 @@ import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
+import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
 import java.time.Clock;
@@ -44,6 +45,7 @@ class UseItemInInteractionServiceTest {
                 sessionRepository,
                 participantsRepository,
                 gameRepository,
+                new InMemoryMissionRunRepository(),
                 updateChannel,
                 fixedClock);
         final SharedStateService sharedStateService = new SharedStateService(

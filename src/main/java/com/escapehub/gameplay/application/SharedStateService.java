@@ -27,6 +27,9 @@ public class SharedStateService {
     /** Keys with this prefix carry puzzle progress and are published only by the server (US-022, US-024). */
     public static final String PROGRESS_KEY_PREFIX = "progress.";
 
+    /** Keys with this prefix are the session inventory and are written only by {@link #interact} (US-027). */
+    public static final String INVENTORY_KEY_PREFIX = "inventory.";
+
     private static final Set<String> RESERVED_KEYS = Set.of(
             "game.currentRoomId",
             "game.status",
@@ -115,7 +118,7 @@ public class SharedStateService {
             final UUID sessionId, final String username, final String key, final String value) {
         requireParticipant(sessionId, username);
         if (key == null || !KEY_PATTERN.matcher(key).matches() || RESERVED_KEYS.contains(key)
-                || key.startsWith(PROGRESS_KEY_PREFIX)) {
+                || key.startsWith(PROGRESS_KEY_PREFIX) || key.startsWith(INVENTORY_KEY_PREFIX)) {
             throw new StateChangeRejectedException("Μη έγκυρο κλειδί κατάστασης.");
         }
         if (value == null || value.length() > MAX_VALUE_LENGTH) {
@@ -151,7 +154,7 @@ public class SharedStateService {
             if (!"pickup".equalsIgnoreCase(action) && !"collect".equalsIgnoreCase(action)) {
                 throw new StateChangeRejectedException("Unsupported item action");
             }
-            final String inventoryKey = "inventory." + objectId;
+            final String inventoryKey = INVENTORY_KEY_PREFIX + objectId;
             if (current.attributes().containsKey(inventoryKey)) {
                 throw new StateChangeRejectedException("Item has already been picked up");
             }

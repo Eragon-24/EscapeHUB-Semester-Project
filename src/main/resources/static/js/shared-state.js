@@ -30,28 +30,87 @@
     var collectedItems = [];
     var activeStageIds = [];
     var version = 0;
+    var inventoryLoaded = false;
+    var inventoryRequest = 0;
     var listeners = [];
     var source = null;
     var objectMessage = document.getElementById('object-interaction-message');
 
     function renderItems() {
         var controls = document.querySelectorAll('.object-interaction');
-        var inventoryList = document.getElementById('shared-inventory-list');
         Array.prototype.forEach.call(controls, function (control) {
             var itemId = control.getAttribute('data-object-id');
             var pickedUp = state['inventory.' + itemId] === 'true';
             control.querySelector('[data-object-action="pickup"]').disabled = pickedUp;
         });
-        if (inventoryList) {
-            inventoryList.textContent = '';
-            Object.keys(state).filter(function (key) {
-                return key.indexOf('inventory.') === 0 && state[key] === 'true';
-            }).forEach(function (key) {
-                var item = document.createElement('li');
-                item.textContent = itemDisplayName(key.substring('inventory.'.length));
-                inventoryList.appendChild(item);
-            });
+        if (!inventoryLoaded) {
+            renderLocalInventory();
         }
+    }
+
+    // Fallback used until the server's inventory view (US-027) has been loaded: room items from the local state.
+    function renderLocalInventory() {
+        var inventoryList = document.getElementById('shared-inventory-list');
+        if (!inventoryList) {
+            return;
+        }
+        inventoryList.textContent = '';
+        Object.keys(state).filter(function (key) {
+            return key.indexOf('inventory.') === 0 && state[key] === 'true';
+        }).forEach(function (key) {
+            var item = document.createElement('li');
+            item.textContent = itemDisplayName(key.substring('inventory.'.length));
+            inventoryList.appendChild(item);
+        });
+    }
+
+    // US-027: the inventory of the session, as computed by the server (room items and key items).
+    function renderInventory(view) {
+        var inventoryList = document.getElementById('shared-inventory-list');
+        if (!inventoryList) {
+            return;
+        }
+        inventoryList.textContent = '';
+        var items = view && Array.isArray(view.items) ? view.items : [];
+        if (items.length === 0) {
+            var empty = document.createElement('li');
+            empty.textContent = 'Δεν έχει συλλεχθεί κανένα αντικείμενο ακόμα.';
+            inventoryList.appendChild(empty);
+            return;
+        }
+        items.forEach(function (entry) {
+            var item = document.createElement('li');
+            item.textContent = entry.displayName + (entry.kind === 'KEY_ITEM' ? ' (κλειδί)' : '');
+            inventoryList.appendChild(item);
+        });
+    }
+
+    function refreshInventory() {
+        if (!sessionId || !document.getElementById('shared-inventory-list')) {
+            return;
+        }
+        var request = ++inventoryRequest;
+        fetch('/game-sessions/' + encodeURIComponent(sessionId) + '/inventory', {
+            headers: {'Accept': 'application/json'},
+            credentials: 'same-origin'
+        }).then(function (response) {
+            if (!response.ok) {
+                throw new Error('HTTP ' + response.status);
+            }
+            return response.json();
+        }).then(function (view) {
+            if (request !== inventoryRequest) {
+                return; // a newer request is already in flight
+            }
+            inventoryLoaded = true;
+            renderInventory(view);
+        }).catch(function () {
+            if (request !== inventoryRequest) {
+                return;
+            }
+            inventoryLoaded = false;
+            renderLocalInventory();
+        });
     }
 
     function itemDisplayName(itemId) {
@@ -128,6 +187,7 @@
         }
         state = Object.assign({}, snapshot.attributes || {});
         renderItems();
+        refreshInventory();
         currentRoomId = snapshot.currentRoomId || null;
         gameStatus = snapshot.status || null;
         exitUnlocked = snapshot.exitUnlocked === true;
@@ -155,6 +215,9 @@
         } else {
             state[update.key] = update.value;
             if (update.key.indexOf('inventory.') === 0) renderItems();
+            if (update.key.indexOf('inventory.') === 0 || update.key.indexOf('progress.items.') === 0) {
+                refreshInventory();
+            }
             if (update.key.indexOf('progress.puzzles.') === 0 && update.value === 'true') {
                 var puzzleId = update.key.substring('progress.puzzles.'.length);
                 if (completedPuzzleIds.indexOf(puzzleId) === -1) {

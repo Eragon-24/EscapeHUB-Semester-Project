@@ -10,6 +10,7 @@ import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
+import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
@@ -45,6 +46,7 @@ class SubmitPuzzleActionServiceTest {
                 sessions,
                 participants,
                 games,
+                new InMemoryMissionRunRepository(),
                 channel,
                 Clock.fixed(Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC));
         sharedState = new SharedStateService(

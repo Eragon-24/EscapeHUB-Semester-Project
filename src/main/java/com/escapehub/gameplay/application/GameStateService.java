@@ -6,6 +6,7 @@ import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.ItemInteractionResult;
 import com.escapehub.gameplay.domain.ItemInteractionRule;
 import com.escapehub.gameplay.domain.ItemType;
+import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.domain.MissionStage;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -31,6 +33,7 @@ public class GameStateService {
     private final GameSessionRepository gameSessionRepository;
     private final SessionParticipantsRepository participantsRepository;
     private final GameRepository gameRepository;
+    private final MissionRunRepository missionRuns;
     private final SessionUpdateChannel updateChannel;
     private final Clock clock;
     private final StageProgression stageProgression;
@@ -43,9 +46,10 @@ public class GameStateService {
             final GameSessionRepository gameSessionRepository,
             final SessionParticipantsRepository participantsRepository,
             final GameRepository gameRepository,
+            final MissionRunRepository missionRuns,
             final SessionUpdateChannel updateChannel,
             final Clock clock) {
-        this(gameSessionRepository, participantsRepository, gameRepository, updateChannel, clock,
+        this(gameSessionRepository, participantsRepository, gameRepository, missionRuns, updateChannel, clock,
                 StageProgression.laboratory());
     }
 
@@ -56,12 +60,14 @@ public class GameStateService {
             final GameSessionRepository gameSessionRepository,
             final SessionParticipantsRepository participantsRepository,
             final GameRepository gameRepository,
+            final MissionRunRepository missionRuns,
             final SessionUpdateChannel updateChannel,
             final Clock clock,
             final StageProgression stageProgression) {
         this.gameSessionRepository = gameSessionRepository;
         this.participantsRepository = participantsRepository;
         this.gameRepository = gameRepository;
+        this.missionRuns = missionRuns;
         this.updateChannel = updateChannel;
         this.clock = clock;
         this.stageProgression = stageProgression;
@@ -70,15 +76,18 @@ public class GameStateService {
     public synchronized GameState enterGame(final String joinCode, final String username) {
         final GameSession session = findSession(joinCode);
         requireParticipant(session, username);
-        final Game game = gameRepository.findBySessionId(session.id())
-                .orElseGet(() -> gameRepository.save(new Game(session.id())));
+        final MissionRun run = activeRun(session.id());
+        final Game game = gameRepository.findByMissionRunId(run.id())
+                .orElseGet(() -> gameRepository.save(new Game(session.id(), run.id())));
         return game.snapshot();
     }
 
     public synchronized Optional<GameState> getState(final String joinCode, final String username) {
         final GameSession session = findSession(joinCode);
         requireParticipant(session, username);
-        return gameRepository.findBySessionId(session.id()).map(Game::snapshot);
+        return missionRuns.findActiveBySessionId(session.id())
+                .flatMap(run -> gameRepository.findByMissionRunId(run.id()))
+                .map(Game::snapshot);
     }
 
     public synchronized GameState changeRoom(
@@ -338,9 +347,19 @@ public class GameStateService {
     private Game requireGame(final String joinCode, final String username) {
         final GameSession session = findSession(joinCode);
         requireParticipant(session, username);
-        return gameRepository.findBySessionId(session.id())
+        return missionRuns.findActiveBySessionId(session.id())
+                .flatMap(run -> gameRepository.findByMissionRunId(run.id()))
                 .orElseThrow(() -> new IllegalStateException(
                         "Το παιχνίδι δεν έχει ξεκινήσει για αυτή τη συνεδρία."));
+    }
+
+    /**
+     * Returns the active mission run of a session, starting its first run when the session has none yet.
+     * Gameplay progress belongs to the run; the session keeps participants and authorization.
+     */
+    private MissionRun activeRun(final UUID sessionId) {
+        return missionRuns.findActiveBySessionId(sessionId)
+                .orElseGet(() -> missionRuns.save(MissionRun.first(UUID.randomUUID(), sessionId, clock.instant())));
     }
 
     private GameSession findSession(final String joinCode) {

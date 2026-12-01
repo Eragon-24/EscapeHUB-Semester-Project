@@ -9,6 +9,7 @@ import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
+import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
@@ -36,6 +37,7 @@ class SharedStateServiceTest {
     private InMemoryGameSessionRepository sessions;
     private InMemorySessionParticipantsRepository participants;
     private InMemoryGameRepository games;
+    private InMemoryMissionRunRepository missionRuns;
     private GameStateService gameStates;
     private InMemorySessionUpdateChannel channel;
     private List<StateChangeRule> rules;
@@ -49,14 +51,21 @@ class SharedStateServiceTest {
         sessions = new InMemoryGameSessionRepository();
         participants = new InMemorySessionParticipantsRepository();
         games = new InMemoryGameRepository();
+        missionRuns = new InMemoryMissionRunRepository();
         channel = new InMemorySessionUpdateChannel();
-        gameStates = new GameStateService(sessions, participants, games, channel, clock);
+        gameStates = new GameStateService(sessions, participants, games, missionRuns, channel, clock);
         rules = new ArrayList<>();
         itemCatalog = new RoomItemCatalog(List.of("lab-notebook", "silver-key"));
         service = new SharedStateService(sessions, participants, gameStates, rules, itemCatalog);
         joinService = new JoinGameSessionService(sessions, participants);
         session = new CreateGameSessionService(sessions).createSession("alice");
         joinService.joinSession(session.joinCode(), "bob");
+    }
+
+    /** The game of the session's active mission run, if one has been started. */
+    private java.util.Optional<com.escapehub.gameplay.domain.Game> activeGame() {
+        return missionRuns.findActiveBySessionId(session.id())
+                .flatMap(run -> games.findByMissionRunId(run.id()));
     }
 
     private List<SharedStateUpdate> listenTo(final UUID sessionId) {
@@ -218,7 +227,7 @@ class SharedStateServiceTest {
     void acceptedChangeIsStoredInTheSessionsGameOfUs013() {
         service.applyChange(session.id(), "alice", "door", "open");
 
-        final GameState game = games.findBySessionId(session.id()).orElseThrow().snapshot();
+        final GameState game = activeGame().orElseThrow().snapshot();
 
         assertEquals("open", game.attributes().get("door"));
         assertEquals(1, game.version());
@@ -228,14 +237,14 @@ class SharedStateServiceTest {
 
     @Test
     void firstSnapshotInitializesTheGameWithItsInitialState() {
-        assertTrue(games.findBySessionId(session.id()).isEmpty());
+        assertTrue(activeGame().isEmpty());
 
         final GameState initial = service.snapshot(session.id(), "alice");
 
         assertEquals(0, initial.version());
         assertEquals(com.escapehub.gameplay.domain.Game.INITIAL_ROOM_ID, initial.currentRoomId());
         assertTrue(initial.attributes().isEmpty());
-        assertTrue(games.findBySessionId(session.id()).isPresent());
+        assertTrue(activeGame().isPresent());
     }
 
     @Test

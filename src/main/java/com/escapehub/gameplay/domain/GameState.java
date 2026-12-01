@@ -7,6 +7,7 @@ import java.util.UUID;
 
 public record GameState(
         UUID sessionId,
+        UUID missionRunId,
         String currentRoomId,
         GameStatus status,
         Map<String, String> attributes,
@@ -18,6 +19,7 @@ public record GameState(
 
     public GameState {
         Objects.requireNonNull(sessionId, "Session id must not be null");
+        Objects.requireNonNull(missionRunId, "Mission run id must not be null");
         Objects.requireNonNull(currentRoomId, "Room id must not be null");
         Objects.requireNonNull(status, "Status must not be null");
         attributes = Map.copyOf(attributes);
@@ -31,6 +33,7 @@ public record GameState(
      */
     public GameState(
             final UUID sessionId,
+            final UUID missionRunId,
             final String currentRoomId,
             final GameStatus status,
             final Map<String, String> attributes,
@@ -38,7 +41,7 @@ public record GameState(
             final Set<ItemType> collectedItems,
             final boolean exitUnlocked,
             final long version) {
-        this(sessionId, currentRoomId, status, attributes, completedPuzzleIds, collectedItems, exitUnlocked,
-                version, Set.of());
+        this(sessionId, missionRunId, currentRoomId, status, attributes, completedPuzzleIds, collectedItems,
+                exitUnlocked, version, Set.of());
     }
 }

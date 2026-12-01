@@ -64,6 +64,20 @@ public class RoomItemCatalog {
         return rooms.getOrDefault(roomId, Map.of()).getOrDefault(itemId, itemId);
     }
 
+    /**
+     * Returns the display name of an item in any room, or a name derived from its id when it is not configured.
+     *
+     * @param itemId the item identifier
+     * @return the player-facing name
+     */
+    public String displayNameOf(final String itemId) {
+        return rooms.values().stream()
+                .map(items -> items.get(itemId))
+                .filter(name -> name != null)
+                .findFirst()
+                .orElseGet(() -> defaultDisplayName(itemId));
+    }
+
     public boolean contains(final String roomId, final String itemId) {
         return itemsIn(roomId).contains(itemId);
     }

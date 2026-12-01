@@ -13,6 +13,7 @@ import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.domain.StageProgression;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
+import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
@@ -43,7 +44,8 @@ class StageActivationTest {
         participants = new InMemorySessionParticipantsRepository();
         channel = new InMemorySessionUpdateChannel();
         gameStates = new GameStateService(
-                sessions, participants, new InMemoryGameRepository(), channel, Clock.systemUTC());
+                sessions, participants, new InMemoryGameRepository(), new InMemoryMissionRunRepository(),
+                channel, Clock.systemUTC());
         sharedState = new SharedStateService(
                 sessions, participants, gameStates, List.of(), new RoomItemCatalog(List.of("lab-notebook")));
         answers = new SubmitPuzzleAnswerService(sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
@@ -123,7 +125,7 @@ class StageActivationTest {
     @Test
     void onlyTheStageThatDependsOnThePuzzleIsActivated() {
         final GameStateService twoStages = new GameStateService(sessions, participants,
-                new InMemoryGameRepository(), channel, Clock.systemUTC(),
+                new InMemoryGameRepository(), new InMemoryMissionRunRepository(), channel, Clock.systemUTC(),
                 new StageProgression(List.of(
                         new MissionStage("archive", Set.of("door"), Set.of(), false),
                         new MissionStage("vault", Set.of("chest"), Set.of(), false))));
@@ -173,7 +175,7 @@ class StageActivationTest {
     @Test
     void aStageThatNeedsTwoPuzzlesWaitsForBoth() {
         final GameStateService combined = new GameStateService(sessions, participants,
-                new InMemoryGameRepository(), channel, Clock.systemUTC(),
+                new InMemoryGameRepository(), new InMemoryMissionRunRepository(), channel, Clock.systemUTC(),
                 new StageProgression(List.of(
                         new MissionStage("final", Set.of("chest", "door"), Set.of(), true))));
         combined.enterGame(session.joinCode(), "alice");

@@ -9,19 +9,24 @@ import com.escapehub.gameplay.application.JoinGameSessionService;
 import com.escapehub.gameplay.domain.Game;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.ItemType;
+import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
+import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.puzzle.domain.CommonPuzzleProgressView;
 import com.escapehub.puzzle.domain.PuzzleDefinition;
+import java.time.Instant;
 import java.util.List;
 import com.escapehub.puzzle.domain.PuzzleStatus;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class CommonPuzzleProgressServiceTest {
     private InMemoryGameRepository games;
+    private InMemoryMissionRunRepository missionRuns;
     private InMemorySessionParticipantsRepository participants;
     private CreateGameSessionService creator;
     private JoinGameSessionService joiner;
@@ -32,11 +37,13 @@ class CommonPuzzleProgressServiceTest {
     @BeforeEach
     void setUp() {
         games = new InMemoryGameRepository();
+        missionRuns = new InMemoryMissionRunRepository();
         sessions = new InMemoryGameSessionRepository();
         participants = new InMemorySessionParticipantsRepository();
         creator = new CreateGameSessionService(sessions);
         joiner = new JoinGameSessionService(sessions, participants);
-        service = new CommonPuzzleProgressService(games, sessions, participants, new InMemoryPuzzleCatalog());
+        service = new CommonPuzzleProgressService(
+                games, missionRuns, sessions, participants, new InMemoryPuzzleCatalog());
         session = creator.createSession("player1");
     }
 
@@ -51,7 +58,8 @@ class CommonPuzzleProgressServiceTest {
 
     @Test
     void readsSolvedPuzzleFromAuthoritativeGameStateForEveryParticipant() {
-        Game game = new Game(session.id());
+        MissionRun run = missionRuns.save(MissionRun.first(UUID.randomUUID(), session.id(), Instant.now()));
+        Game game = new Game(session.id(), run.id());
         game.completePuzzle("chest");
         game.collectItem(ItemType.LAB_KEY);
         game.unlockExit();
@@ -101,6 +109,7 @@ class CommonPuzzleProgressServiceTest {
     void returnsZeroPercentWhenCatalogIsEmpty() {
         CommonPuzzleProgressService emptyCatalogService = new CommonPuzzleProgressService(
                 games,
+                missionRuns,
                 sessions,
                 participants,
                 new PuzzleCatalog() {

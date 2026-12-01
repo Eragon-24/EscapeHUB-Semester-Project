@@ -17,6 +17,10 @@ import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/**
+ * PostgreSQL adapter for the game of each mission run (migration V7): every row of the game is keyed by
+ * {@code mission_run_id}.
+ */
 @Repository
 @Profile("postgres")
 public class PostgresGameRepository implements GameRepository {
@@ -38,27 +42,25 @@ public class PostgresGameRepository implements GameRepository {
         }
 
         transactionTemplate.executeWithoutResult(status -> {
-            GameState snapshot = game.snapshot();
+            final GameState snapshot = game.snapshot();
+            final UUID runId = snapshot.missionRunId();
 
             jdbcTemplate.update(
                     """
-                            INSERT INTO game_state (session_id, status, version, exit_unlocked)
+                            INSERT INTO game_state (mission_run_id, status, version, exit_unlocked)
                             VALUES (?, ?, ?, ?)
-                            ON CONFLICT (session_id)
+                            ON CONFLICT (mission_run_id)
                             DO UPDATE SET status = EXCLUDED.status,
                                           version = EXCLUDED.version,
                                           exit_unlocked = EXCLUDED.exit_unlocked
                             """,
-                    snapshot.sessionId(),
+                    runId,
                     snapshot.status().name(),
                     snapshot.version(),
                     snapshot.exitUnlocked()
             );
 
-            jdbcTemplate.update(
-                    "DELETE FROM game_attribute WHERE session_id = ?",
-                    snapshot.sessionId()
-            );
+            jdbcTemplate.update("DELETE FROM game_attribute WHERE mission_run_id = ?", runId);
 
             final Map<String, String> attributes = new java.util.HashMap<>(snapshot.attributes());
             attributes.put("game.currentRoomId", snapshot.currentRoomId());
@@ -66,60 +68,56 @@ public class PostgresGameRepository implements GameRepository {
                 jdbcTemplate.update(
                         """
                                 INSERT INTO game_attribute
-                                    (session_id, attribute_key, attribute_value)
+                                    (mission_run_id, attribute_key, attribute_value)
                                 VALUES (?, ?, ?)
                                 """,
-                        snapshot.sessionId(),
+                        runId,
                         entry.getKey(),
                         entry.getValue()
                 );
             }
-            saveProgress(snapshot);
+            saveProgress(runId, snapshot);
         });
 
         return game;
     }
 
     @Override
-    public Optional<Game> findBySessionId(final UUID sessionId) {
-        List<GameState> states = jdbcTemplate.query(
+    public Optional<Game> findByMissionRunId(final UUID missionRunId) {
+        final List<GameState> states = jdbcTemplate.query(
                 """
-                        SELECT status, version, exit_unlocked
-                        FROM game_state
-                        WHERE session_id = ?
+                        SELECT mr.session_id, gs.status, gs.version, gs.exit_unlocked
+                        FROM game_state gs
+                        JOIN mission_run mr ON mr.id = gs.mission_run_id
+                        WHERE gs.mission_run_id = ?
                         """,
-                (rs, row) -> {
-                    String status = rs.getString("status");
-                    return new GameState(
-                            sessionId,
-                            Game.INITIAL_ROOM_ID,
-                            GameStatus.valueOf(status),
-                            Map.of(),
-                            completedPuzzles(sessionId),
-                            collectedItems(sessionId),
-                            rs.getBoolean("exit_unlocked"),
-                            rs.getLong("version"),
-                            activeStages(sessionId)
-                    );
-                },
-                sessionId
+                (rs, row) -> new GameState(
+                        rs.getObject("session_id", UUID.class),
+                        missionRunId,
+                        Game.INITIAL_ROOM_ID,
+                        GameStatus.valueOf(rs.getString("status")),
+                        Map.of(),
+                        completedPuzzles(missionRunId),
+                        collectedItems(missionRunId),
+                        rs.getBoolean("exit_unlocked"),
+                        rs.getLong("version"),
+                        activeStages(missionRunId)),
+                missionRunId
         );
 
         if (states.isEmpty()) {
             return Optional.empty();
         }
 
-        Map<String, String> attributes = new java.util.HashMap<>();
-
-        List<Map<String, Object>> attributeRows = jdbcTemplate.queryForList(
+        final Map<String, String> attributes = new java.util.HashMap<>();
+        final List<Map<String, Object>> attributeRows = jdbcTemplate.queryForList(
                 """
                         SELECT attribute_key, attribute_value
                         FROM game_attribute
-                        WHERE session_id = ?
+                        WHERE mission_run_id = ?
                         """,
-                sessionId
+                missionRunId
         );
-
         for (Map<String, Object> row : attributeRows) {
             attributes.put(
                     (String) row.get("attribute_key"),
@@ -127,17 +125,13 @@ public class PostgresGameRepository implements GameRepository {
             );
         }
 
-        GameState state = states.get(0);
-
-        String roomId = attributes.getOrDefault(
-                "game.currentRoomId",
-                Game.INITIAL_ROOM_ID
-        );
-
+        final GameState state = states.get(0);
+        final String roomId = attributes.getOrDefault("game.currentRoomId", Game.INITIAL_ROOM_ID);
         attributes.remove("game.currentRoomId");
 
         return Optional.of(Game.restore(new GameState(
-                sessionId,
+                state.sessionId(),
+                missionRunId,
                 roomId,
                 state.status(),
                 attributes,
@@ -148,49 +142,49 @@ public class PostgresGameRepository implements GameRepository {
                 state.activeStageIds())));
     }
 
-    private void saveProgress(final GameState snapshot) {
-        jdbcTemplate.update("DELETE FROM game_completed_puzzle WHERE session_id = ?", snapshot.sessionId());
+    private void saveProgress(final UUID runId, final GameState snapshot) {
+        jdbcTemplate.update("DELETE FROM game_completed_puzzle WHERE mission_run_id = ?", runId);
         for (final String puzzleId : snapshot.completedPuzzleIds()) {
             jdbcTemplate.update(
-                    "INSERT INTO game_completed_puzzle (session_id, puzzle_id) VALUES (?, ?)",
-                    snapshot.sessionId(),
+                    "INSERT INTO game_completed_puzzle (mission_run_id, puzzle_id) VALUES (?, ?)",
+                    runId,
                     puzzleId);
         }
-        jdbcTemplate.update("DELETE FROM game_collected_item WHERE session_id = ?", snapshot.sessionId());
+        jdbcTemplate.update("DELETE FROM game_collected_item WHERE mission_run_id = ?", runId);
         for (final ItemType item : snapshot.collectedItems()) {
             jdbcTemplate.update(
-                    "INSERT INTO game_collected_item (session_id, item_type) VALUES (?, ?)",
-                    snapshot.sessionId(),
+                    "INSERT INTO game_collected_item (mission_run_id, item_type) VALUES (?, ?)",
+                    runId,
                     item.name());
         }
-        jdbcTemplate.update("DELETE FROM game_active_stage WHERE session_id = ?", snapshot.sessionId());
+        jdbcTemplate.update("DELETE FROM game_active_stage WHERE mission_run_id = ?", runId);
         for (final String stageId : snapshot.activeStageIds()) {
             jdbcTemplate.update(
-                    "INSERT INTO game_active_stage (session_id, stage_id) VALUES (?, ?)",
-                    snapshot.sessionId(),
+                    "INSERT INTO game_active_stage (mission_run_id, stage_id) VALUES (?, ?)",
+                    runId,
                     stageId);
         }
     }
 
-    private Set<String> activeStages(final UUID sessionId) {
+    private Set<String> activeStages(final UUID runId) {
         return Set.copyOf(jdbcTemplate.queryForList(
-                "SELECT stage_id FROM game_active_stage WHERE session_id = ?",
+                "SELECT stage_id FROM game_active_stage WHERE mission_run_id = ?",
                 String.class,
-                sessionId));
+                runId));
     }
 
-    private Set<String> completedPuzzles(final UUID sessionId) {
+    private Set<String> completedPuzzles(final UUID runId) {
         return Set.copyOf(jdbcTemplate.queryForList(
-                "SELECT puzzle_id FROM game_completed_puzzle WHERE session_id = ?",
+                "SELECT puzzle_id FROM game_completed_puzzle WHERE mission_run_id = ?",
                 String.class,
-                sessionId));
+                runId));
     }
 
-    private Set<ItemType> collectedItems(final UUID sessionId) {
+    private Set<ItemType> collectedItems(final UUID runId) {
         return jdbcTemplate.queryForList(
-                        "SELECT item_type FROM game_collected_item WHERE session_id = ?",
+                        "SELECT item_type FROM game_collected_item WHERE mission_run_id = ?",
                         String.class,
-                        sessionId)
+                        runId)
                 .stream()
                 .map(ItemType::valueOf)
                 .collect(Collectors.toUnmodifiableSet());

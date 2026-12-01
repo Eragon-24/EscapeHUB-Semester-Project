@@ -13,19 +13,19 @@ import org.springframework.stereotype.Repository;
 @Profile("local")
 public class InMemoryGameRepository implements GameRepository {
 
-    private final Map<UUID, Game> games = new HashMap<>();
+    private final Map<UUID, Game> gamesByRun = new HashMap<>();
 
     @Override
     public synchronized Game save(final Game game) {
         if (game == null) {
             throw new IllegalArgumentException("Game must not be null");
         }
-        games.put(game.getSessionId(), game);
+        gamesByRun.put(game.getMissionRunId(), game);
         return game;
     }
 
     @Override
-    public synchronized Optional<Game> findBySessionId(final UUID sessionId) {
-        return Optional.ofNullable(games.get(sessionId));
+    public synchronized Optional<Game> findByMissionRunId(final UUID missionRunId) {
+        return Optional.ofNullable(gamesByRun.get(missionRunId));
     }
 }
