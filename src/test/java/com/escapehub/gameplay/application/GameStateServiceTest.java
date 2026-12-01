@@ -13,6 +13,7 @@ import com.escapehub.gameplay.domain.GameStatus;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
+import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -38,7 +39,8 @@ class GameStateServiceTest {
         joinService = new JoinGameSessionService(sessions, participants);
         updateChannel = new InMemorySessionUpdateChannel();
         gameService = new GameStateService(
-                sessions, participants, new InMemoryGameRepository(), updateChannel, Clock.systemUTC());
+                sessions, participants, new InMemoryGameRepository(), new InMemoryMissionRunRepository(),
+                updateChannel, Clock.systemUTC());
     }
 
     @Test

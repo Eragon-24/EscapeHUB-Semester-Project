@@ -8,14 +8,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.escapehub.gameplay.domain.Game;
 import com.escapehub.gameplay.domain.GameSession;
+import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.domain.movement.PlayerPosition;
 import com.escapehub.gameplay.domain.movement.SessionPlayerPositions;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
+import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionPlayerPositionsRepository;
+import java.time.Instant;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -27,6 +31,7 @@ class LeaveGameSessionServiceTest {
     private InMemoryGameRepository gameRepository;
     private CreateGameSessionService createSessionService;
     private JoinGameSessionService joinSessionService;
+    private InMemoryMissionRunRepository missionRunRepository;
     private LeaveGameSessionService leaveSessionService;
     private GameSession session;
 
@@ -36,6 +41,7 @@ class LeaveGameSessionServiceTest {
         participantsRepository = new InMemorySessionParticipantsRepository();
         positionsRepository = new InMemorySessionPlayerPositionsRepository();
         gameRepository = new InMemoryGameRepository();
+        missionRunRepository = new InMemoryMissionRunRepository();
         createSessionService = new CreateGameSessionService(sessionRepository);
         joinSessionService = new JoinGameSessionService(sessionRepository, participantsRepository);
         leaveSessionService = new LeaveGameSessionService(
@@ -53,7 +59,9 @@ class LeaveGameSessionServiceTest {
         positions.updatePosition("player1", new PlayerPosition(480, 490));
         positions.updatePosition("player2", new PlayerPosition(480, 490));
         positionsRepository.save(positions);
-        final Game game = new Game(session.id());
+        final MissionRun run = missionRunRepository.save(
+                MissionRun.first(UUID.randomUUID(), session.id(), Instant.now()));
+        final Game game = new Game(session.id(), run.id());
         gameRepository.save(game);
 
         leaveSessionService.leaveSession(session.joinCode().toLowerCase(), "player2");
@@ -75,7 +83,7 @@ class LeaveGameSessionServiceTest {
         );
 
         assertTrue(positions.getPositions().containsKey("player2"));
-        assertSame(game, gameRepository.findBySessionId(session.id()).orElseThrow());
+        assertSame(game, gameRepository.findByMissionRunId(run.id()).orElseThrow());
         assertSame(session, sessionRepository.findById(session.id()).orElseThrow());
 
         final SessionParticipants rejoined = joinSessionService.joinSession(

@@ -3,6 +3,7 @@ package com.escapehub.puzzle.application;
 import com.escapehub.gameplay.application.GameRepository;
 import com.escapehub.gameplay.application.GameSessionNotFoundException;
 import com.escapehub.gameplay.application.GameSessionRepository;
+import com.escapehub.gameplay.application.MissionRunRepository;
 import com.escapehub.gameplay.application.SessionParticipantsRepository;
 import com.escapehub.gameplay.domain.Game;
 import com.escapehub.gameplay.domain.GameSession;
@@ -21,13 +22,16 @@ import org.springframework.stereotype.Service;
 @Service
 public class CommonPuzzleProgressService {
     private final GameRepository games;
+    private final MissionRunRepository missionRuns;
     private final GameSessionRepository sessions;
     private final SessionParticipantsRepository participants;
     private final PuzzleCatalog puzzles;
 
-    public CommonPuzzleProgressService(final GameRepository games, final GameSessionRepository sessions,
-            final SessionParticipantsRepository participants, final PuzzleCatalog puzzles) {
+    public CommonPuzzleProgressService(final GameRepository games, final MissionRunRepository missionRuns,
+            final GameSessionRepository sessions, final SessionParticipantsRepository participants,
+            final PuzzleCatalog puzzles) {
         this.games = games;
+        this.missionRuns = missionRuns;
         this.sessions = sessions;
         this.participants = participants;
         this.puzzles = puzzles;
@@ -38,8 +42,10 @@ public class CommonPuzzleProgressService {
                 .orElseThrow(() -> new GameSessionNotFoundException("Η συνεδρία δεν βρέθηκε."));
         requireActiveParticipant(session, username);
 
-        final Optional<Game> game = games.findBySessionId(sessionId);
-        final GameState snapshot = game.map(Game::snapshot).orElseGet(() -> new Game(sessionId).snapshot());
+        final Optional<Game> game = missionRuns.findActiveBySessionId(sessionId)
+                .flatMap(run -> games.findByMissionRunId(run.id()));
+        final GameState snapshot = game.map(Game::snapshot)
+                .orElseGet(() -> new Game(sessionId, UUID.randomUUID()).snapshot());
         final List<PuzzleDefinition> definitions = puzzles.findAll();
         final List<PuzzleProgressItem> items = definitions.stream()
                 .map(puzzle -> {

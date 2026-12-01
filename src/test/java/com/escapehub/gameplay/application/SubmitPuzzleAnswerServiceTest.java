@@ -13,6 +13,7 @@ import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
+import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
@@ -47,6 +48,7 @@ class SubmitPuzzleAnswerServiceTest {
     private InMemorySessionParticipantsRepository participants;
     private InMemoryGameRepository games;
     private InMemorySessionUpdateChannel channel;
+    private InMemoryMissionRunRepository missionRuns;
     private GameStateService gameStates;
     private SharedStateService sharedState;
     private SubmitPuzzleAnswerService service;
@@ -57,8 +59,9 @@ class SubmitPuzzleAnswerServiceTest {
         sessions = new InMemoryGameSessionRepository();
         participants = new InMemorySessionParticipantsRepository();
         games = new InMemoryGameRepository();
+        missionRuns = new InMemoryMissionRunRepository();
         channel = new InMemorySessionUpdateChannel();
-        gameStates = new GameStateService(sessions, participants, games, channel, clock);
+        gameStates = new GameStateService(sessions, participants, games, missionRuns, channel, clock);
         sharedState = new SharedStateService(
                 sessions, participants, gameStates, List.of(),
                 new RoomItemCatalog(List.of("lab-notebook")));
@@ -67,8 +70,13 @@ class SubmitPuzzleAnswerServiceTest {
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
     }
 
+    private java.util.Optional<Game> activeGame(final UUID sessionId) {
+        return missionRuns.findActiveBySessionId(sessionId)
+                .flatMap(run -> games.findByMissionRunId(run.id()));
+    }
+
     private boolean isSolved(final UUID sessionId, final String participant) {
-        return games.findBySessionId(sessionId)
+        return activeGame(sessionId)
                 .map(game -> game.snapshot().completedPuzzleIds().contains("chest")).orElse(false);
     }
 
@@ -197,7 +205,7 @@ class SubmitPuzzleAnswerServiceTest {
         participants.save(current);
 
         assertThrows(IllegalStateException.class, () -> service.submit(session.id(), "alice", "chest", CORRECT));
-        final boolean solvedInGame = games.findBySessionId(session.id())
+        final boolean solvedInGame = activeGame(session.id())
                 .map(game -> game.snapshot().completedPuzzleIds().contains("chest")).orElse(false);
         assertFalse(solvedInGame);
     }
@@ -250,8 +258,9 @@ class SubmitPuzzleAnswerServiceTest {
     @Test
     void solutionIsSavedWhenTheRepositoryReturnsCopiesLikeADatabase() {
         final GameRepository database = new CopyingGameRepository();
+        final InMemoryMissionRunRepository persistentRuns = new InMemoryMissionRunRepository();
         final GameStateService persistentStates =
-                new GameStateService(sessions, participants, database, channel, clock);
+                new GameStateService(sessions, participants, database, persistentRuns, channel, clock);
         final SubmitPuzzleAnswerService persistent = new SubmitPuzzleAnswerService(sessions,
                 new SharedStateService(
                         sessions, participants, persistentStates, List.of(),
@@ -261,7 +270,9 @@ class SubmitPuzzleAnswerServiceTest {
         assertEquals(Status.ACCEPTED, persistent.submit(session.id(), "alice", "chest", CORRECT).status());
         assertEquals(Status.ALREADY_SOLVED, persistent.submit(session.id(), "bob", "chest", CORRECT).status());
 
-        final var saved = database.findBySessionId(session.id()).orElseThrow().snapshot();
+        final var saved = database
+                .findByMissionRunId(persistentRuns.findActiveBySessionId(session.id()).orElseThrow().id())
+                .orElseThrow().snapshot();
         assertEquals(Set.of("chest"), saved.completedPuzzleIds());
         assertEquals(Set.of(ItemType.LAB_KEY), saved.collectedItems());
         assertTrue(saved.exitUnlocked());
@@ -275,13 +286,13 @@ class SubmitPuzzleAnswerServiceTest {
 
         @Override
         public Game save(final Game game) {
-            rows.put(game.getSessionId(), game.snapshot());
+            rows.put(game.getMissionRunId(), game.snapshot());
             return game;
         }
 
         @Override
-        public Optional<Game> findBySessionId(final UUID sessionId) {
-            return Optional.ofNullable(rows.get(sessionId)).map(Game::restore);
+        public Optional<Game> findByMissionRunId(final UUID missionRunId) {
+            return Optional.ofNullable(rows.get(missionRunId)).map(Game::restore);
         }
     }
 }

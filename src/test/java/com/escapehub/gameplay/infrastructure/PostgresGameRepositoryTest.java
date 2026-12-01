@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.escapehub.gameplay.application.GameRepository;
+import com.escapehub.gameplay.application.MissionRunRepository;
 import com.escapehub.gameplay.domain.Game;
 import com.escapehub.gameplay.domain.ItemType;
+import com.escapehub.gameplay.domain.MissionRun;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -30,10 +33,14 @@ class PostgresGameRepositoryTest {
     private GameRepository games;
 
     @Autowired
+    private MissionRunRepository missionRuns;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     private final String suffix = UUID.randomUUID().toString().substring(0, 6);
     private UUID sessionId;
+    private UUID runId;
 
     @BeforeEach
     void createSession() {
@@ -43,6 +50,7 @@ class PostgresGameRepositoryTest {
         sessionId = UUID.randomUUID();
         jdbc.update("INSERT INTO game_session (id, join_code, creator_user_id) VALUES (?, ?, ?)",
                 sessionId, suffix.toUpperCase(Locale.ROOT), userId);
+        runId = missionRuns.save(MissionRun.first(UUID.randomUUID(), sessionId, Instant.now())).id();
     }
 
     @AfterEach
@@ -53,7 +61,7 @@ class PostgresGameRepositoryTest {
 
     @Test
     void progressItemsAndExitStateAreReloaded() {
-        final Game game = new Game(sessionId);
+        final Game game = new Game(sessionId, runId);
         game.putAttribute("room.clue", "found");
         game.putAttribute("inventory.lab-notebook", "true");
         game.putAttribute("inventory.silver-key", "true");
@@ -64,7 +72,7 @@ class PostgresGameRepositoryTest {
 
         games.save(game);
 
-        final Game restored = games.findBySessionId(sessionId).orElseThrow();
+        final Game restored = games.findByMissionRunId(runId).orElseThrow();
         assertEquals(game.snapshot(), restored.snapshot());
         assertEquals("true", restored.snapshot().attributes().get("inventory.lab-notebook"));
         assertEquals("true", restored.snapshot().attributes().get("inventory.silver-key"));
@@ -72,7 +80,7 @@ class PostgresGameRepositoryTest {
 
     @Test
     void savingAgainUpdatesTheStoredProgress() {
-        final Game game = new Game(sessionId);
+        final Game game = new Game(sessionId, runId);
         games.save(game);
         game.completePuzzle("chest");
         game.activateStage("exit");
@@ -82,7 +90,7 @@ class PostgresGameRepositoryTest {
         games.save(game);
         games.save(game);
 
-        final Game restored = games.findBySessionId(sessionId).orElseThrow();
+        final Game restored = games.findByMissionRunId(runId).orElseThrow();
         assertTrue(restored.snapshot().exitUnlocked());
         assertEquals("true", restored.snapshot().attributes().get("inventory.lab-notebook"));
         assertEquals(game.snapshot(), restored.snapshot());
