@@ -19,9 +19,21 @@ public record PuzzleDefinition(
         String prompt,
         String solution,
         List<String> requiredActions,
-        int requiredDistinctPlayers) {
+        int requiredDistinctPlayers,
+        boolean dynamicAnswer) {
 
     private static final Pattern ID = Pattern.compile("[a-z0-9-]{1,32}");
+
+    /** Backward-compatible constructor for catalog definitions with static answers or actions. */
+    public PuzzleDefinition(
+            final String id,
+            final String title,
+            final String prompt,
+            final String solution,
+            final List<String> requiredActions,
+            final int requiredDistinctPlayers) {
+        this(id, title, prompt, solution, requiredActions, requiredDistinctPlayers, false);
+    }
 
     /** Backward-compatible constructor for existing catalog definitions. */
     public PuzzleDefinition(final String id, final String prompt, final String solution) {
@@ -60,6 +72,12 @@ public record PuzzleDefinition(
         this(id, title, prompt, "", requiredActions, requiredDistinctPlayers);
     }
 
+    /** Creates a puzzle whose answer is resolved from an application-level mission fact. */
+    public static PuzzleDefinition dynamicAnswerPuzzle(
+            final String id, final String title, final String prompt, final int requiredDistinctPlayers) {
+        return new PuzzleDefinition(id, title, prompt, "", List.of(), requiredDistinctPlayers, true);
+    }
+
     /** Validates the definition. */
     public PuzzleDefinition {
         if (id == null || !ID.matcher(id).matches()) {
@@ -80,11 +98,14 @@ public record PuzzleDefinition(
 
         requiredActions = List.copyOf(requiredActions);
 
-        if (requiredActions.isEmpty() && (solution == null || solution.isBlank())) {
+        if (requiredActions.isEmpty() && (solution == null || solution.isBlank()) && !dynamicAnswer) {
             throw new IllegalArgumentException("Answer puzzle solution must not be blank");
         }
         if (!requiredActions.isEmpty() && solution != null && !solution.isBlank()) {
             throw new IllegalArgumentException("Action sequence puzzles cannot have a direct answer");
+        }
+        if (dynamicAnswer && (!requiredActions.isEmpty() || solution != null && !solution.isBlank())) {
+            throw new IllegalArgumentException("Dynamic-answer puzzles cannot have a static answer or action sequence");
         }
         for (final String action : requiredActions) {
             if (action == null || !ID.matcher(action).matches()) {
@@ -100,5 +121,10 @@ public record PuzzleDefinition(
     /** Whether this puzzle is solved by executing its configured actions. */
     public boolean isActionSequencePuzzle() {
         return !requiredActions.isEmpty();
+    }
+
+    /** Whether the answer is resolved from a mission fact at runtime. */
+    public boolean usesDynamicAnswer() {
+        return dynamicAnswer;
     }
 }

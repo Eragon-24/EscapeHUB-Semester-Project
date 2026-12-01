@@ -18,6 +18,7 @@ import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsReposito
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
+import com.escapehub.puzzle.application.PuzzleFact;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -65,7 +66,8 @@ class SubmitPuzzleAnswerServiceTest {
         sharedState = new SharedStateService(
                 sessions, participants, gameStates, List.of(),
                 new RoomItemCatalog(List.of("lab-notebook")));
-        service = new SubmitPuzzleAnswerService(sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
+        service = new SubmitPuzzleAnswerService(
+                sessions, sharedState, gameStates, new InMemoryPuzzleCatalog(), puzzleId -> Optional.empty());
         session = new CreateGameSessionService(sessions).createSession("alice");
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
     }
@@ -93,6 +95,25 @@ class SubmitPuzzleAnswerServiceTest {
         assertEquals(Status.ACCEPTED, result.status());
         assertEquals("chest", result.puzzleId());
         assertTrue(isSolved(session.id(), "alice"));
+    }
+
+    @Test
+    void dynamicPuzzleAnswerUsesTheTransformedExternalFact() {
+        final InMemoryPuzzleCatalog catalog = new InMemoryPuzzleCatalog(
+                new com.escapehub.puzzle.infrastructure.PuzzleCatalogProperties(List.of(
+                        new com.escapehub.puzzle.infrastructure.PuzzleCatalogProperties.DynamicPuzzle(
+                                "external-record", "External record", "Find its atomic number"))));
+        final SubmitPuzzleAnswerService factBackedService = new SubmitPuzzleAnswerService(
+                sessions,
+                sharedState,
+                gameStates,
+                catalog,
+                puzzleId -> java.util.Optional.of(new PuzzleFact("Iron (Fe)", "26")));
+
+        assertEquals(Status.REJECTED,
+                factBackedService.submit(session.id(), "alice", "external-record", "27").status());
+        assertEquals(Status.ACCEPTED,
+                factBackedService.submit(session.id(), "alice", "external-record", "26").status());
     }
 
     @Test
@@ -265,7 +286,7 @@ class SubmitPuzzleAnswerServiceTest {
                 new SharedStateService(
                         sessions, participants, persistentStates, List.of(),
                         new RoomItemCatalog(List.of("lab-notebook"))),
-                persistentStates, new InMemoryPuzzleCatalog());
+                persistentStates, new InMemoryPuzzleCatalog(), puzzleId -> Optional.empty());
 
         assertEquals(Status.ACCEPTED, persistent.submit(session.id(), "alice", "chest", CORRECT).status());
         assertEquals(Status.ALREADY_SOLVED, persistent.submit(session.id(), "bob", "chest", CORRECT).status());

@@ -48,7 +48,8 @@ class StageActivationTest {
                 channel, Clock.systemUTC());
         sharedState = new SharedStateService(
                 sessions, participants, gameStates, List.of(), new RoomItemCatalog(List.of("lab-notebook")));
-        answers = new SubmitPuzzleAnswerService(sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
+        answers = new SubmitPuzzleAnswerService(
+                sessions, sharedState, gameStates, new InMemoryPuzzleCatalog(), puzzleId -> java.util.Optional.empty());
         session = new CreateGameSessionService(sessions).createSession("alice");
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
     }

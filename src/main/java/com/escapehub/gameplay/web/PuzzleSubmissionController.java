@@ -6,6 +6,8 @@ import com.escapehub.gameplay.application.SharedStateService;
 import com.escapehub.gameplay.application.SubmitPuzzleActionService;
 import com.escapehub.gameplay.application.SubmitPuzzleAnswerService;
 import com.escapehub.puzzle.application.PuzzleCatalog;
+import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
+import com.escapehub.puzzle.application.PuzzlePromptService;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +35,7 @@ public class PuzzleSubmissionController {
     private final SubmitPuzzleActionService actionService;
     private final SharedStateService sharedState;
     private final PuzzleCatalog catalog;
+    private final PuzzlePromptService prompts;
 
     /**
      * Creates the controller.
@@ -45,11 +48,13 @@ public class PuzzleSubmissionController {
             final SubmitPuzzleAnswerService submitService,
             final SubmitPuzzleActionService actionService,
             final SharedStateService sharedState,
-            final PuzzleCatalog catalog) {
+            final PuzzleCatalog catalog,
+            final PuzzlePromptService prompts) {
         this.submitService = submitService;
         this.actionService = actionService;
         this.sharedState = sharedState;
         this.catalog = catalog;
+        this.prompts = prompts;
     }
 
     /**
@@ -63,11 +68,13 @@ public class PuzzleSubmissionController {
     public List<PuzzleView> puzzles(@PathVariable final UUID sessionId, final Principal principal) {
         sharedState.requireParticipant(sessionId, principal.getName());
         return catalog.findAll().stream()
-                .map(p -> new PuzzleView(
-                        p.id(),
-                        p.prompt(),
-                        p.isActionSequencePuzzle(),
-                        p.requiredActions().stream().distinct().sorted().toList()))
+                .map(p -> {
+                    return new PuzzleView(
+                            p.id(),
+                            prompts.promptFor(p),
+                            p.isActionSequencePuzzle(),
+                            p.requiredActions().stream().distinct().sorted().toList());
+                })
                 .toList();
     }
 
@@ -125,6 +132,13 @@ public class PuzzleSubmissionController {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> badRequest(final IllegalArgumentException e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
+    }
+
+    /** Reports an unavailable or invalid upstream record without treating it as a valid puzzle answer. */
+    @ExceptionHandler(PuzzleFactUnavailableException.class)
+    public ResponseEntity<Map<String, String>> unavailableFact(final PuzzleFactUnavailableException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", exception.getMessage()));
     }
 
     /**

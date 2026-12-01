@@ -3,6 +3,8 @@ package com.escapehub.gameplay.application;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.puzzle.application.PuzzleCatalog;
+import com.escapehub.puzzle.application.PuzzleFactProvider;
+import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
 import com.escapehub.puzzle.domain.AnswerValidator;
 import com.escapehub.puzzle.domain.PuzzleDefinition;
 import java.util.Map;
@@ -31,6 +33,7 @@ public class SubmitPuzzleAnswerService {
     private final SharedStateService sharedState;
     private final GameStateService gameStates;
     private final PuzzleCatalog catalog;
+    private final PuzzleFactProvider facts;
     private final AnswerValidator validator = new AnswerValidator();
 
     /**
@@ -45,11 +48,13 @@ public class SubmitPuzzleAnswerService {
             final GameSessionRepository sessions,
             final SharedStateService sharedState,
             final GameStateService gameStates,
-            final PuzzleCatalog catalog) {
+            final PuzzleCatalog catalog,
+            final PuzzleFactProvider facts) {
         this.sessions = sessions;
         this.sharedState = sharedState;
         this.gameStates = gameStates;
         this.catalog = catalog;
+        this.facts = facts;
     }
 
     /**
@@ -76,7 +81,11 @@ public class SubmitPuzzleAnswerService {
         if (sharedState.snapshot(sessionId, username).completedPuzzleIds().contains(puzzle.id())) {
             return PuzzleSubmissionResult.alreadySolved(puzzle.id());
         }
-        if (!validator.validate(answer, puzzle.solution())) {
+        final String expectedAnswer = puzzle.usesDynamicAnswer()
+                ? facts.findByPuzzleId(puzzle.id())
+                        .orElseThrow(PuzzleFactUnavailableException::new).answer()
+                : puzzle.solution();
+        if (!validator.validate(answer, expectedAnswer)) {
             return PuzzleSubmissionResult.rejected(puzzle.id());
         }
         final GameSession session = sessions.findById(sessionId)
