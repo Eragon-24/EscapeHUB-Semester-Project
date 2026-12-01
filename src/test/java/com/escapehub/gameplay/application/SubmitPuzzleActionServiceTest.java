@@ -27,6 +27,7 @@ class SubmitPuzzleActionServiceTest {
     private static final List<String> ACTIONS = List.of("switch-on", "turn-valve", "inspect");
 
     private InMemoryGameSessionRepository sessions;
+    private InMemorySessionParticipantsRepository participants;
     private InMemoryGameRepository games;
     private InMemorySessionUpdateChannel channel;
     private SharedStateService sharedState;
@@ -37,7 +38,7 @@ class SubmitPuzzleActionServiceTest {
     @BeforeEach
     void setUp() {
         sessions = new InMemoryGameSessionRepository();
-        final InMemorySessionParticipantsRepository participants = new InMemorySessionParticipantsRepository();
+        participants = new InMemorySessionParticipantsRepository();
         games = new InMemoryGameRepository();
         channel = new InMemorySessionUpdateChannel();
         final GameStateService gameStates = new GameStateService(
@@ -55,16 +56,29 @@ class SubmitPuzzleActionServiceTest {
     }
 
     @Test
-    void onlyTheConfiguredOrderCompletesThePuzzle() {
+    void twoDifferentPlayersAreRequiredToCompleteThePuzzle() {
         assertEquals(Status.ACCEPTED, service.submit(session.id(), "alice", PUZZLE_ID, ACTIONS.get(0)).status());
         assertEquals(Status.ACCEPTED, service.submit(session.id(), "alice", PUZZLE_ID, ACTIONS.get(1)).status());
-        assertFalse(sharedState.snapshot(session.id(), "alice").completedPuzzleIds().contains(PUZZLE_ID));
 
-        final PuzzleActionSubmissionResult finalAction =
+        final PuzzleActionSubmissionResult firstFinalAction =
                 service.submit(session.id(), "alice", PUZZLE_ID, ACTIONS.get(2));
 
-        assertEquals(Status.COMPLETED, finalAction.status());
-        assertEquals(ACTIONS.size(), finalAction.completedActions());
+        assertEquals(Status.WAITING_FOR_PLAYERS, firstFinalAction.status());
+        assertFalse(sharedState.snapshot(session.id(), "alice").completedPuzzleIds().contains(PUZZLE_ID));
+
+        final PuzzleActionSubmissionResult repeatedAction =
+                service.submit(session.id(), "alice", PUZZLE_ID, ACTIONS.get(2));
+
+        assertEquals(Status.WAITING_FOR_PLAYERS, repeatedAction.status());
+        assertFalse(sharedState.snapshot(session.id(), "alice").completedPuzzleIds().contains(PUZZLE_ID));
+
+        new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
+
+        final PuzzleActionSubmissionResult secondPlayerAction =
+                service.submit(session.id(), "bob", PUZZLE_ID, ACTIONS.get(2));
+
+        assertEquals(Status.COMPLETED, secondPlayerAction.status());
+        assertEquals(ACTIONS.size(), secondPlayerAction.completedActions());
         assertTrue(sharedState.snapshot(session.id(), "alice").completedPuzzleIds().contains(PUZZLE_ID));
     }
 

@@ -1,3 +1,4 @@
+
 package com.escapehub.gameplay.application;
 
 import com.escapehub.gameplay.domain.GameSession;
@@ -80,7 +81,7 @@ public class OtherPlayersMovementService {
             final UUID sessionId,
             final String username,
             final PlayerPosition position) {
-        final Set<String> activePlayers = requireActiveParticipant(sessionId, username);
+        requireActiveParticipant(sessionId, username);
         movementValidator.validate(position);
         final SessionPlayerPositions tracked = repository.findBySessionId(sessionId)
                 .orElseGet(() -> new SessionPlayerPositions(sessionId));
@@ -120,6 +121,26 @@ public class OtherPlayersMovementService {
         }
         final SessionPlayerPositions tracked = trackedOptional.get();
         return tracked.getOtherPlayers(viewerUsername, activePlayers);
+    }
+
+    /**
+     * Retrieves the authenticated participant's last known position in the session.
+     *
+     * @param sessionId unique session identifier
+     * @param username authenticated participant's username
+     * @return the participant's saved position, or empty if no position exists
+     */
+    public synchronized Optional<PlayerPosition> getPlayerPosition(
+            final UUID sessionId,
+            final String username) {
+        requireActiveParticipant(sessionId, username);
+
+        return repository.findBySessionId(sessionId)
+                .map(tracked -> tracked.getPositions().entrySet().stream()
+                        .filter(entry -> entry.getKey().equalsIgnoreCase(username.trim()))
+                        .map(java.util.Map.Entry::getValue)
+                        .findFirst())
+                .orElse(Optional.empty());
     }
 
     private GameSession requireExistingSession(final UUID sessionId) {
