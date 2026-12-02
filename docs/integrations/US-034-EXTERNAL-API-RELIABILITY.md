@@ -20,11 +20,11 @@ puzzle prompt / answer
 | --- | --- | --- |
 | Connect timeout (AC-01) | 2 s per attempt | A reachable provider accepts a connection almost at once; a longer wait means it is down. |
 | Read timeout (AC-01) | 5 s per attempt | A Wikidata entity document is a single small JSON file; players should not wait longer for a puzzle. |
-| Total deadline (AC-01) | 10 s per logical request | Upper bound for attempts, waiting and delays together. No retry starts if its delay would not fit. |
+| Total deadline (AC-01) | 10 s per logical request | Upper bound for attempts, waiting and delays together. Every attempt gets only the time that is left (`min(read timeout, time left)`), so an attempt that has already started cannot outlast the deadline; this includes the connection, the wait for the response and the reading of the body. No retry starts if its delay would not fit, and no attempt starts once the deadline is used up (for example by waiting for the rate limit). |
 | Retries (AC-07) | At most 3 attempts (2 retries), only for `GET` | Bounded and short. The count is limited to 1-5 by validation, so it can never be unbounded. |
 | Retry delay | 300 ms, doubling (300 ms, 600 ms), capped at 2 s | Exponential back-off is what Wikimedia asks for after a rate-limit answer. |
 | `Retry-After` | Honoured when numeric, capped at 2 s; a larger value ends the retrying | A provider asking for a long pause is not worth blocking a player for. |
-| Rate limit (AC-08) | At least 1 s between two requests to the same host; a request that would wait more than 2 s is rejected without being sent | Open Library allows 1 request per second without identification, and the Wikimedia API etiquette asks for serial, non-aggressive requests. One second keeps us inside the stricter limit. |
+| Rate limit (AC-08) | At least 1 s between two requests to the same host; a request that would wait more than 2 s is rejected without being sent | Open Library allows 1 request per second without identification, and the Wikimedia API etiquette asks for serial, non-aggressive requests. One second keeps us inside the stricter limit. The interval also holds for concurrent requests: a caller first reserves a place in the queue of its host, and after waiting it is granted permission only if the previous grant is at least one interval old, checked and recorded in one locked step. Threads that wake up late or in a different order therefore cannot start two requests closer together than the interval. |
 | User-Agent (AC-09) | The configured, descriptive `User-Agent` is sent on every request | Wikimedia can block clients without a descriptive one. See the note below. |
 
 The rate limit also applies to retries, so in practice the pause before a retry is the larger of the back-off delay and the 1 s interval. An unreachable provider therefore costs a player about 2 to 3 seconds before the controlled answer appears (measured in a real run, see below).
@@ -81,14 +81,14 @@ None of the tests calls a public service.
 | --- | --- |
 | `ExternalApiFailureSimulationTest` | A local stub server and the real HTTP client: success, slow provider (timeout), unreachable provider, outage then recovery, persistent outage, `404` with a secret-looking body, malformed JSON, wrong content type, empty body, incomplete record, rate limit, `User-Agent`. |
 | `ResilientRequestInterceptorTest` | Retry count, back-off, `Retry-After`, cap, non-retried statuses and TLS errors, deadline, `GET` only, rate-limit rejection, no secrets in logs. |
-| `RequestThrottleTest`, `ExternalApiPropertiesTest` | The throttle and the validation of the finite limits. |
+| `RequestThrottleTest`, `ExternalApiPropertiesTest` | The throttle, including 8 threads that ask at the same time and never get two grants closer than the interval, and the validation of the finite limits. |
 | `ResilientPuzzleFactProviderTest` | Only a validated fact or the controlled exception leaves the integration layer. |
 | `ExternalFailureKeepsGameStateTest` | A failed lookup cannot solve a puzzle or change shared state. |
 | `ExternalApiWiringTest` | The real application context applies the policy to the adapters. |
 
 ## Limits and notes
 
-- The JDK client applies the read timeout to the wait for each response; the total deadline bounds the whole logical request including retries.
+- The total deadline bounds the whole logical request, including retries, waiting and body reading. The tests prove it with a provider that never answers, a provider that stalls in the middle of the body, and a provider that keeps answering `503` slowly, all with a read timeout (5 s) much longer than the deadline.
 - There is no circuit breaker. Because attempts, delays and the per-host interval are all bounded, a provider that stays down costs a player at most about the total deadline per request. A caching or snapshot policy that reduces the number of calls belongs to US-035.
 - The rate limit is kept in memory per application instance. With several instances the effective rate is the sum of the instances.
 - The default `User-Agent` names the project and its repository URL. Wikimedia recommends a contact address (an email or a page) and the word "bot", and Open Library asks for an email for its higher limit. Set `WIKIDATA_USER_AGENT` and `OPEN_LIBRARY_USER_AGENT` to a value with a real team contact before a public deployment; the contact is deliberately not committed to this repository.

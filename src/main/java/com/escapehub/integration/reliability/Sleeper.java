@@ -7,7 +7,7 @@ import java.time.Duration;
 public interface Sleeper {
 
     /** The real sleeper. */
-    Sleeper THREAD = duration -> Thread.sleep(duration.toMillis());
+    Sleeper THREAD = Thread::sleep;
 
     /**
      * Waits for the given duration.

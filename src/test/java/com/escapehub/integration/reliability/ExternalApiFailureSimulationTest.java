@@ -77,6 +77,12 @@ class ExternalApiFailureSimulationTest {
                 attempts, Duration.ofMillis(20), Duration.ofMillis(50), minInterval, Duration.ZERO);
     }
 
+    /** A long read timeout, so that only the total deadline can stop a stalled provider in time. */
+    private static ExternalApiProperties deadlinePolicy(final int attempts, final Duration deadline) {
+        return new ExternalApiProperties(Duration.ofSeconds(2), Duration.ofSeconds(5), deadline,
+                attempts, Duration.ofMillis(20), Duration.ofMillis(50), Duration.ZERO, Duration.ZERO);
+    }
+
     private WikidataElementFactProvider providerFor(final String baseUrl, final ExternalApiProperties policy) {
         final WikidataProperties.FactPuzzle puzzle = new WikidataProperties.FactPuzzle("Q677", "en", "P246",
                 "P1086", "atomic number", WikidataProperties.AnswerType.POSITIVE_INTEGER,
@@ -133,6 +139,59 @@ class ExternalApiFailureSimulationTest {
 
         assertEquals(2, hits.get());
         assertTrue(elapsed.compareTo(Duration.ofSeconds(4)) < 0, "must not wait for the slow provider: " + elapsed);
+    }
+
+    @Test
+    void aProviderThatNeverAnswersCannotKeepTheRequestLongerThanTheTotalDeadline() {
+        responder = exchange -> {
+            Thread.sleep(4000);
+            respond(exchange, 200, "application/json", validEntity());
+        };
+        final WikidataElementFactProvider provider = provider(deadlinePolicy(3, Duration.ofMillis(600)));
+
+        final long started = System.nanoTime();
+        assertUnavailable(provider);
+        final Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+
+        assertTrue(elapsed.compareTo(Duration.ofMillis(1800)) < 0,
+                "the 5 s read timeout must not outlast the 600 ms total deadline: " + elapsed);
+    }
+
+    @Test
+    void aProviderThatStallsWhileSendingTheBodyIsCutOffAtTheTotalDeadline() {
+        responder = exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, 0);
+            exchange.getResponseBody().write("{\"entities\":".getBytes(StandardCharsets.UTF_8));
+            exchange.getResponseBody().flush();
+            Thread.sleep(4000);
+            exchange.close();
+        };
+        final WikidataElementFactProvider provider = provider(deadlinePolicy(1, Duration.ofMillis(600)));
+
+        final long started = System.nanoTime();
+        assertUnavailable(provider);
+        final Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+
+        assertTrue(elapsed.compareTo(Duration.ofMillis(1800)) < 0,
+                "a stalled body must be cut off at the total deadline: " + elapsed);
+    }
+
+    @Test
+    void retriesTogetherStayWithinTheTotalDeadline() {
+        responder = exchange -> {
+            Thread.sleep(300);
+            respond(exchange, 503, "text/plain", "busy");
+        };
+        final WikidataElementFactProvider provider = provider(deadlinePolicy(5, Duration.ofMillis(1000)));
+
+        final long started = System.nanoTime();
+        assertUnavailable(provider);
+        final Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+
+        assertTrue(elapsed.compareTo(Duration.ofMillis(1800)) < 0,
+                "all attempts together must stay within the 1 s total deadline: " + elapsed);
+        assertTrue(hits.get() >= 2 && hits.get() <= 4, "unexpected number of attempts: " + hits.get());
     }
 
     @Test

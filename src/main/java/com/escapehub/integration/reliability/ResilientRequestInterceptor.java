@@ -3,6 +3,7 @@ package com.escapehub.integration.reliability;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.SocketTimeoutException;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Set;
 import java.util.function.LongSupplier;
@@ -70,9 +71,15 @@ public final class ResilientRequestInterceptor implements ClientHttpRequestInter
         final long deadline = started + policy.totalDeadline().toNanos();
         for (int attempt = 1;; attempt++) {
             acquireTurn(host);
+            final Duration left = Duration.ofNanos(deadline - nanoClock.getAsLong());
+            if (left.isZero() || left.isNegative()) {
+                LOG.warn("External request failed: host={} attempt={}/{} outcome=DeadlineExceeded elapsedMs={}",
+                        host, attempt, maxAttempts, elapsedMillis(started));
+                throw new HttpTimeoutException("The total deadline of the external request was exceeded");
+            }
             final ClientHttpResponse response;
             try {
-                response = execution.execute(request, body);
+                response = executeWithin(left, request, body, execution);
             } catch (final IOException failure) {
                 final Duration delay = backoff(attempt);
                 if (!isRetryable(failure) || attempt >= maxAttempts || !fitsDeadline(deadline, delay)) {
@@ -102,6 +109,23 @@ public final class ResilientRequestInterceptor implements ClientHttpRequestInter
                     host, attempt, maxAttempts, status, delay.toMillis());
             response.close();
             pause(delay);
+        }
+    }
+
+    /**
+     * Runs one attempt that may use at most the time left of the total deadline, so that a request that has already
+     * started cannot outlast it.
+     */
+    private static ClientHttpResponse executeWithin(
+            final Duration left,
+            final HttpRequest request,
+            final byte[] body,
+            final ClientHttpRequestExecution execution) throws IOException {
+        AttemptTimeout.set(left);
+        try {
+            return execution.execute(request, body);
+        } finally {
+            AttemptTimeout.clear();
         }
     }
 

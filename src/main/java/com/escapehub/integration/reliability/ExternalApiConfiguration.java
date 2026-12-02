@@ -5,7 +5,6 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 /**
@@ -29,8 +28,7 @@ public class ExternalApiConfiguration {
                 .connectTimeout(policy.connectTimeout())
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
-        final JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
-        factory.setReadTimeout(policy.readTimeout());
+        final DeadlineAwareRequestFactory factory = new DeadlineAwareRequestFactory(httpClient, policy.readTimeout());
         final RequestThrottle throttle = new RequestThrottle(
                 policy.minRequestInterval(), policy.maxThrottleWait(), System::nanoTime, Sleeper.THREAD);
         return RestClient.builder()

@@ -63,6 +63,65 @@ class RequestThrottleTest {
     }
 
     @Test
+    void aSleeperThatWakesUpEarlyDoesNotShortenTheInterval() throws Exception {
+        final Sleeper wakesUpEarly = duration -> {
+            sleeps.add(duration);
+            clock.addAndGet(duration.toNanos() / 2 + 1);
+        };
+        final Duration interval = Duration.ofSeconds(1);
+        final RequestThrottle throttle = new RequestThrottle(interval, Duration.ofSeconds(5), clock::get, wakesUpEarly);
+
+        final long first = throttle.acquire("a.example");
+        final long second = throttle.acquire("a.example");
+        final long third = throttle.acquire("a.example");
+
+        assertTrue(second - first >= interval.toNanos());
+        assertTrue(third - second >= interval.toNanos());
+    }
+
+    @Test
+    void manyThreadsNeverStartRequestsToTheSameHostCloserThanTheInterval() throws Exception {
+        final Duration interval = Duration.ofMillis(40);
+        final RequestThrottle throttle =
+                new RequestThrottle(interval, Duration.ofSeconds(30), System::nanoTime, Sleeper.THREAD);
+        final int threads = 8;
+        final int callsPerThread = 4;
+        final List<Long> grants = java.util.Collections.synchronizedList(new ArrayList<>());
+        final java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+        final long started = System.nanoTime();
+        try {
+            final List<java.util.concurrent.Future<?>> work = new ArrayList<>();
+            for (int t = 0; t < threads; t++) {
+                work.add(pool.submit(() -> {
+                    go.await();
+                    for (int i = 0; i < callsPerThread; i++) {
+                        grants.add(throttle.acquire("a.example"));
+                    }
+                    return null;
+                }));
+            }
+            go.countDown();
+            for (final java.util.concurrent.Future<?> done : work) {
+                done.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        final long elapsed = System.nanoTime() - started;
+
+        final List<Long> sorted = new ArrayList<>(grants);
+        java.util.Collections.sort(sorted);
+        assertEquals(threads * callsPerThread, sorted.size());
+        for (int i = 1; i < sorted.size(); i++) {
+            assertTrue(sorted.get(i) - sorted.get(i - 1) >= interval.toNanos(),
+                    "two requests were granted closer than the interval at position " + i);
+        }
+        assertTrue(elapsed >= (sorted.size() - 1) * interval.toNanos(),
+                "all requests together must take at least (n-1) intervals");
+    }
+
+    @Test
     void aRequestThatWouldWaitTooLongIsRejectedAndDoesNotTakeASlot() throws Exception {
         final RequestThrottle throttle = throttle(Duration.ofSeconds(1), Duration.ofMillis(500));
 

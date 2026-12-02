@@ -225,6 +225,43 @@ class ResilientRequestInterceptorTest {
     }
 
     @Test
+    void everyAttemptIsLimitedToTheTimeThatIsLeftOfTheTotalDeadline() {
+        final RestClient.Builder builder = builder(policy(3, Duration.ofSeconds(1)));
+        final MockRestServiceServer server = serverFor(builder);
+        final List<Duration> allowed = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            server.expect(requestTo(URL)).andRespond(request -> {
+                allowed.add(AttemptTimeout.current());
+                return withStatus(HttpStatus.SERVICE_UNAVAILABLE).createResponse(request);
+            });
+        }
+        final RestClient client = builder.build();
+
+        assertThrows(RestClientResponseException.class, () -> get(client));
+
+        assertEquals(List.of(Duration.ofMillis(1000), Duration.ofMillis(900), Duration.ofMillis(700)), allowed);
+        assertEquals(null, AttemptTimeout.current());
+        server.verify();
+    }
+
+    @Test
+    void noAttemptStartsOnceTheTotalDeadlineIsUsedUpByWaiting() {
+        final ExternalApiProperties tight = new ExternalApiProperties(Duration.ofSeconds(1), Duration.ofSeconds(1),
+                Duration.ofMillis(500), 3, Duration.ofMillis(100), Duration.ofSeconds(1),
+                Duration.ofSeconds(1), Duration.ofSeconds(2));
+        final RestClient.Builder builder = builder(tight);
+        final MockRestServiceServer server = serverFor(builder);
+        server.expect(requestTo(URL)).andRespond(withSuccess("ok", MediaType.TEXT_PLAIN));
+        final RestClient client = builder.build();
+
+        assertEquals("ok", get(client));
+        final ResourceAccessException late = assertThrows(ResourceAccessException.class, () -> get(client));
+
+        assertInstanceOf(java.net.http.HttpTimeoutException.class, late.getCause());
+        server.verify();
+    }
+
+    @Test
     void onlyGetRequestsAreRetried() {
         final RestClient.Builder builder = builder(policy(3, Duration.ofSeconds(10)));
         final MockRestServiceServer server = serverFor(builder);
