@@ -19,6 +19,8 @@ import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
 import com.escapehub.puzzle.application.PuzzleFact;
+import com.escapehub.puzzle.application.PuzzleFactSnapshotService;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -35,6 +37,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
@@ -67,7 +70,8 @@ class SubmitPuzzleAnswerServiceTest {
                 sessions, participants, gameStates, List.of(),
                 new RoomItemCatalog(List.of("lab-notebook")));
         service = new SubmitPuzzleAnswerService(
-                sessions, sharedState, gameStates, new InMemoryPuzzleCatalog(), puzzleId -> Optional.empty());
+                sessions, sharedState, gameStates, new InMemoryPuzzleCatalog(),
+                new PuzzleFactSnapshotService(puzzleId -> Optional.empty(), clock));
         session = new CreateGameSessionService(sessions).createSession("alice");
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
     }
@@ -108,7 +112,8 @@ class SubmitPuzzleAnswerServiceTest {
                 sharedState,
                 gameStates,
                 catalog,
-                puzzleId -> java.util.Optional.of(new PuzzleFact("Iron (Fe)", "26")));
+                new PuzzleFactSnapshotService(
+                        puzzleId -> java.util.Optional.of(new PuzzleFact("Iron (Fe)", "26")), clock));
 
         assertEquals(Status.REJECTED,
                 factBackedService.submit(session.id(), "alice", "external-record", "27").status());
@@ -123,7 +128,7 @@ class SubmitPuzzleAnswerServiceTest {
         service.submit(session.id(), "alice", "chest", CORRECT);
 
         assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY",
-                "progress.stages.exit", "game.exitUnlocked"),
+                        "progress.stages.exit", "game.exitUnlocked"),
                 bobsView.stream().map(SharedStateUpdate::key).toList());
         assertEquals(List.of(1L, 2L, 3L, 4L), bobsView.stream().map(SharedStateUpdate::version).toList());
         assertEquals("alice", bobsView.get(0).author());
@@ -286,7 +291,8 @@ class SubmitPuzzleAnswerServiceTest {
                 new SharedStateService(
                         sessions, participants, persistentStates, List.of(),
                         new RoomItemCatalog(List.of("lab-notebook"))),
-                persistentStates, new InMemoryPuzzleCatalog(), puzzleId -> Optional.empty());
+                persistentStates, new InMemoryPuzzleCatalog(),
+                new PuzzleFactSnapshotService(puzzleId -> Optional.empty(), clock));
 
         assertEquals(Status.ACCEPTED, persistent.submit(session.id(), "alice", "chest", CORRECT).status());
         assertEquals(Status.ALREADY_SOLVED, persistent.submit(session.id(), "bob", "chest", CORRECT).status());
@@ -300,7 +306,9 @@ class SubmitPuzzleAnswerServiceTest {
         assertEquals(4, saved.version());
     }
 
-    /** Like the PostgreSQL repository: every read returns a new object, so only saved changes survive. */
+    /**
+     * Like the PostgreSQL repository: every read returns a new object, so only saved changes survive.
+     */
     private static final class CopyingGameRepository implements GameRepository {
 
         private final Map<UUID, GameState> rows = new ConcurrentHashMap<>();

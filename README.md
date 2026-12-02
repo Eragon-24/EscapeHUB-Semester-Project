@@ -149,4 +149,5 @@ The HTML report is written under `target/pit-reports/`. Mutation testing is inte
 - [Database model draft](docs/architecture/DATABASE_MODEL_DRAFT.md)
 - [ADR template](docs/decisions/ADR-TEMPLATE.md)
 - [US-032 Wikidata integration](docs/integrations/US-032-WIKIDATA.md)
+- [US-035 external data snapshots](docs/integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md)
 - [Contribution workflow](CONTRIBUTING.md)

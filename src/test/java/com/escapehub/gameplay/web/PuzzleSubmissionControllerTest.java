@@ -21,9 +21,11 @@ import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.puzzle.application.PuzzleFact;
 import com.escapehub.puzzle.application.PuzzleFactProvider;
 import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,6 +64,7 @@ class PuzzleSubmissionControllerTest {
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        org.mockito.Mockito.when(facts.sourceName()).thenReturn("Wikidata test");
         session = createService.createSession("alice");
         joinService.joinSession(session.joinCode(), "bob");
     }
@@ -130,7 +133,7 @@ class PuzzleSubmissionControllerTest {
                 .andExpect(jsonPath("$.message").exists());
 
         assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY",
-                "progress.stages.exit", "game.exitUnlocked"),
+                        "progress.stages.exit", "game.exitUnlocked"),
                 bobsStream.stream().map(SharedStateUpdate::key).toList());
         final GameState seenByBob = sharedState.snapshot(session.id(), "bob");
         assertTrue(seenByBob.completedPuzzleIds().contains("chest"));
@@ -249,6 +252,28 @@ class PuzzleSubmissionControllerTest {
                         .with(user("alice")).with(csrf()).param("answer", "26"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    }
+
+    @Test
+    void externalPuzzleKeepsItsCapturedAnswerAfterTheProviderChanges() throws Exception {
+        org.mockito.Mockito.when(facts.findByPuzzleId("element-record"))
+                .thenReturn(java.util.Optional.of(new PuzzleFact("Iron (Fe)", "26")));
+        mockMvc.perform(get("/game-sessions/" + session.id() + "/puzzles").with(user("alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[2].prompt").value("Iron (Fe)"));
+
+        org.mockito.Mockito.when(facts.findByPuzzleId("element-record"))
+                .thenReturn(java.util.Optional.of(new PuzzleFact("Changed record", "27")));
+
+        mockMvc.perform(post(answerPath(session.id(), "element-record"))
+                        .with(user("alice")).with(csrf()).param("answer", "27"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"));
+        mockMvc.perform(post(answerPath(session.id(), "element-record"))
+                        .with(user("alice")).with(csrf()).param("answer", "26"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        org.mockito.Mockito.verify(facts, org.mockito.Mockito.times(1)).findByPuzzleId("element-record");
     }
 
     @Test

@@ -37,6 +37,8 @@ Proposed Modular Monolith: one Spring Boot application, organized into feature m
 
 Wikidata and Open Library are proposed candidate sources, pending confirmation against the final mission theme. External calls must be made server-side, with timeouts, error handling, request limits and stable snapshots/fixtures.
 
+Puzzle-critical external facts are captured by the application-level snapshot service per `MissionRun`; refresh policy and restart limitations are documented in [US-035](../integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md).
+
 ## Security note
 
 The current scaffold intentionally permits requests so the empty project can be opened and previewed. This is not an authentication implementation and is not production-ready. Implement and test authorization before real user data or gameplay is added.

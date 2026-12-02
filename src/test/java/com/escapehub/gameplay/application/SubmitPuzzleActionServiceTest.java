@@ -13,12 +13,15 @@ import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
+import com.escapehub.puzzle.application.PuzzleFactSnapshotService;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -54,7 +57,10 @@ class SubmitPuzzleActionServiceTest {
         final InMemoryPuzzleCatalog catalog = new InMemoryPuzzleCatalog();
         service = new SubmitPuzzleActionService(sessions, sharedState, gameStates, catalog);
         answerService = new SubmitPuzzleAnswerService(
-                sessions, sharedState, gameStates, catalog, puzzleId -> java.util.Optional.empty());
+                sessions, sharedState, gameStates, catalog,
+                new PuzzleFactSnapshotService(
+                        puzzleId -> java.util.Optional.empty(), Clock.fixed(
+                        Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC)));
         session = new CreateGameSessionService(sessions).createSession("alice");
     }
 
