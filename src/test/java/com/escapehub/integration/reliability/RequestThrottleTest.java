@@ -63,6 +63,19 @@ class RequestThrottleTest {
     }
 
     @Test
+    void aCallerNeverWaitsLongerThanItsOwnDeadlineAllows() throws Exception {
+        final RequestThrottle throttle = throttle(Duration.ofSeconds(1), Duration.ofSeconds(5));
+
+        throttle.acquire("a.example", Duration.ofMillis(300));
+        assertThrows(ThrottledException.class, () -> throttle.acquire("a.example", Duration.ofMillis(300)));
+        assertThrows(ThrottledException.class, () -> throttle.acquire("a.example", Duration.ZERO));
+        assertTrue(sleeps.isEmpty(), "a rejected caller must not wait at all");
+
+        throttle.acquire("a.example", Duration.ofSeconds(2));
+        assertEquals(List.of(Duration.ofSeconds(1)), sleeps);
+    }
+
+    @Test
     void aSleeperThatWakesUpEarlyDoesNotShortenTheInterval() throws Exception {
         final Sleeper wakesUpEarly = duration -> {
             sleeps.add(duration);

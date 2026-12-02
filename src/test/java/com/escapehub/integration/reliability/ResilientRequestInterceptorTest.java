@@ -245,7 +245,7 @@ class ResilientRequestInterceptorTest {
     }
 
     @Test
-    void noAttemptStartsOnceTheTotalDeadlineIsUsedUpByWaiting() {
+    void theRateLimitNeverWaitsBeyondTheTotalDeadline() {
         final ExternalApiProperties tight = new ExternalApiProperties(Duration.ofSeconds(1), Duration.ofSeconds(1),
                 Duration.ofMillis(500), 3, Duration.ofMillis(100), Duration.ofSeconds(1),
                 Duration.ofSeconds(1), Duration.ofSeconds(2));
@@ -257,7 +257,8 @@ class ResilientRequestInterceptorTest {
         assertEquals("ok", get(client));
         final ResourceAccessException late = assertThrows(ResourceAccessException.class, () -> get(client));
 
-        assertInstanceOf(java.net.http.HttpTimeoutException.class, late.getCause());
+        assertInstanceOf(ThrottledException.class, late.getCause());
+        assertTrue(sleeps.isEmpty(), "the rate limit must not wait when that would outlast the deadline");
         server.verify();
     }
 

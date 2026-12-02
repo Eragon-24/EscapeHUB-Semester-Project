@@ -70,7 +70,7 @@ public final class ResilientRequestInterceptor implements ClientHttpRequestInter
         final long started = nanoClock.getAsLong();
         final long deadline = started + policy.totalDeadline().toNanos();
         for (int attempt = 1;; attempt++) {
-            acquireTurn(host);
+            acquireTurn(host, deadline);
             final Duration left = Duration.ofNanos(deadline - nanoClock.getAsLong());
             if (left.isZero() || left.isNegative()) {
                 LOG.warn("External request failed: host={} attempt={}/{} outcome=DeadlineExceeded elapsedMs={}",
@@ -129,9 +129,16 @@ public final class ResilientRequestInterceptor implements ClientHttpRequestInter
         }
     }
 
-    private void acquireTurn(final String host) throws IOException {
+    /** Waits for the rate limit, but never beyond the total deadline of the logical request. */
+    private void acquireTurn(final String host, final long deadline) throws IOException {
+        final Duration left = Duration.ofNanos(deadline - nanoClock.getAsLong());
+        if (left.isZero() || left.isNegative()) {
+            LOG.warn("External request failed: host={} outcome=DeadlineExceeded before waiting for the rate limit",
+                    host);
+            throw new HttpTimeoutException("The total deadline of the external request was exceeded");
+        }
         try {
-            throttle.acquire(host);
+            throttle.acquire(host, left);
         } catch (final ThrottledException exception) {
             LOG.warn("External request rejected by the rate limit: host={}", host);
             throw exception;

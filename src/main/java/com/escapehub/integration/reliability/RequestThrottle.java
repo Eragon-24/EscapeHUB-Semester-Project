@@ -11,12 +11,14 @@ import java.util.function.LongSupplier;
  *
  * <p>Two steps make the interval a real guarantee:
  * <ol>
- *   <li>Each caller reserves a place in the queue of its host. A caller whose place is further away than the
- *       allowed maximum is rejected at once instead of queued, so players get a controlled answer quickly.</li>
+ *   <li>Each caller reserves a place in the queue of its host. A caller whose place is further away than it may
+ *       wait (the configured maximum, or less when its total deadline is closer) is rejected at once instead of
+ *       queued, so players get a controlled answer quickly and nobody waits beyond their deadline.</li>
  *   <li>After waiting for its place, the caller is granted permission only if the last permission for the host is
  *       at least one interval old, and the grant time is recorded in the same locked step. Threads that wake up late
- *       or in a different order therefore still cannot start two requests closer together than the interval.</li>
+ *       or in a different order therefore still cannot be released closer together than the interval.</li>
  * </ol>
+ * The permission is given immediately before the request is handed to the HTTP client.
  */
 public final class RequestThrottle {
 
@@ -44,16 +46,32 @@ public final class RequestThrottle {
     }
 
     /**
-     * Blocks until the host may be called again.
+     * Blocks until the host may be called again, for at most the configured maximum waiting time.
      *
      * @param host the provider host
-     * @return the instant, on the throttle's clock, at which the request was granted; grants for the same host are
-     *         always at least one interval apart
-     * @throws ThrottledException when the place in the queue is further away than the allowed waiting time
+     * @return the instant, on the throttle's clock, at which the request was granted
+     * @throws ThrottledException when the request would have to wait longer than allowed
      * @throws InterruptedException when the waiting thread is interrupted
      */
     public long acquire(final String host) throws ThrottledException, InterruptedException {
-        final long place = reservePlace(host);
+        return acquire(host, Duration.ofNanos(maxWaitNanos));
+    }
+
+    /**
+     * Blocks until the host may be called again, but never longer than the given time, which is how a caller keeps
+     * the rate limit inside its own deadline.
+     *
+     * @param host the provider host
+     * @param latest the longest this caller may wait; the configured maximum applies when it is smaller
+     * @return the instant, on the throttle's clock, at which the request was granted; grants for the same host are
+     *         always at least one interval apart
+     * @throws ThrottledException when the request would have to wait longer than allowed
+     * @throws InterruptedException when the waiting thread is interrupted
+     */
+    public long acquire(final String host, final Duration latest) throws ThrottledException, InterruptedException {
+        final long mayWait = Math.min(maxWaitNanos, Math.max(0, latest.toNanos()));
+        final long giveUpAt = nanoClock.getAsLong() + mayWait;
+        final long place = reservePlace(host, mayWait);
         long wait = place - nanoClock.getAsLong();
         while (wait > 0) {
             sleeper.sleep(Duration.ofNanos(wait));
@@ -68,16 +86,19 @@ public final class RequestThrottle {
                     lastGrant.put(host, now);
                     return now;
                 }
+                if (now + wait - giveUpAt > 0) {
+                    throw new ThrottledException();
+                }
             }
             sleeper.sleep(Duration.ofNanos(wait));
         }
     }
 
-    private synchronized long reservePlace(final String host) throws ThrottledException {
+    private synchronized long reservePlace(final String host, final long mayWait) throws ThrottledException {
         final long now = nanoClock.getAsLong();
         final long next = nextQueuePlace.getOrDefault(host, now);
         final long place = next - now > 0 ? next : now;
-        if (place - now > maxWaitNanos) {
+        if (place - now > mayWait) {
             throw new ThrottledException();
         }
         nextQueuePlace.put(host, place + intervalNanos);

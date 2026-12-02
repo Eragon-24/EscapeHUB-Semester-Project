@@ -41,6 +41,7 @@ class ExternalApiFailureSimulationTest {
     private ExecutorService executor;
     private final AtomicInteger hits = new AtomicInteger();
     private final List<String> userAgents = new CopyOnWriteArrayList<>();
+    private final List<Long> arrivals = new CopyOnWriteArrayList<>();
     private volatile Responder responder = exchange -> respond(exchange, 200, "application/json", validEntity());
 
     /** Decides how the stub provider answers one request; the request number starts at 1. */
@@ -55,6 +56,7 @@ class ExternalApiFailureSimulationTest {
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.setExecutor(executor);
         server.createContext("/", exchange -> {
+            arrivals.add(System.nanoTime());
             hits.incrementAndGet();
             userAgents.add(String.valueOf(exchange.getRequestHeaders().getFirst("User-Agent")));
             try {
@@ -192,6 +194,70 @@ class ExternalApiFailureSimulationTest {
         assertTrue(elapsed.compareTo(Duration.ofMillis(1800)) < 0,
                 "all attempts together must stay within the 1 s total deadline: " + elapsed);
         assertTrue(hits.get() >= 2 && hits.get() <= 4, "unexpected number of attempts: " + hits.get());
+    }
+
+    @Test
+    void theRateLimitDoesNotWaitBeyondTheTotalDeadline() {
+        final ExternalApiProperties slowLimit = new ExternalApiProperties(Duration.ofSeconds(2),
+                Duration.ofSeconds(5), Duration.ofMillis(600), 3, Duration.ofMillis(20), Duration.ofMillis(50),
+                Duration.ofSeconds(5), Duration.ofSeconds(10));
+        final WikidataElementFactProvider provider = provider(slowLimit);
+        assertEquals("26", provider.findByPuzzleId("element-record").orElseThrow().answer());
+
+        final long started = System.nanoTime();
+        assertUnavailable(provider);
+        final Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+
+        assertTrue(elapsed.compareTo(Duration.ofMillis(300)) < 0,
+                "the rate limit must reject at once instead of waiting 5 s for a 600 ms deadline: " + elapsed);
+        assertEquals(1, hits.get());
+    }
+
+    @Test
+    void concurrentRequestsReachTheProviderAtLeastOneIntervalApart() throws Exception {
+        final Duration interval = Duration.ofMillis(200);
+        final Duration jitter = Duration.ofMillis(40);
+        final ExternalApiProperties limited = new ExternalApiProperties(Duration.ofSeconds(2),
+                Duration.ofSeconds(5), Duration.ofSeconds(60), 1, Duration.ofMillis(20), Duration.ofMillis(50),
+                interval, Duration.ofSeconds(30));
+        final WikidataElementFactProvider provider = provider(limited);
+        final int threads = 6;
+        final int callsPerThread = 3;
+        final java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+        final ExecutorService callers = Executors.newFixedThreadPool(threads);
+        final long started = System.nanoTime();
+        try {
+            final List<java.util.concurrent.Future<String>> results = new java.util.ArrayList<>();
+            for (int t = 0; t < threads; t++) {
+                results.add(callers.submit(() -> {
+                    go.await();
+                    String last = null;
+                    for (int i = 0; i < callsPerThread; i++) {
+                        last = provider.findByPuzzleId("element-record").orElseThrow().answer();
+                    }
+                    return last;
+                }));
+            }
+            go.countDown();
+            for (final java.util.concurrent.Future<String> result : results) {
+                assertEquals("26", result.get(60, java.util.concurrent.TimeUnit.SECONDS));
+            }
+        } finally {
+            callers.shutdownNow();
+        }
+        final Duration elapsed = Duration.ofNanos(System.nanoTime() - started);
+
+        final List<Long> seen = new java.util.ArrayList<>(arrivals);
+        java.util.Collections.sort(seen);
+        assertEquals(threads * callsPerThread, seen.size());
+        for (int i = 1; i < seen.size(); i++) {
+            final Duration gap = Duration.ofNanos(seen.get(i) - seen.get(i - 1));
+            assertTrue(gap.compareTo(interval.minus(jitter)) >= 0,
+                    "requests " + (i - 1) + " and " + i + " reached the provider only " + gap.toMillis()
+                            + " ms apart");
+        }
+        assertTrue(elapsed.compareTo(interval.multipliedBy(seen.size() - 1L).minus(jitter)) >= 0,
+                "all requests together took only " + elapsed.toMillis() + " ms");
     }
 
     @Test
