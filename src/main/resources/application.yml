@@ -25,6 +25,24 @@ management:
       show-details: never
 
 escapehub:
+  integrations:
+    wikidata:
+      entity-data-url-template: ${WIKIDATA_ENTITY_DATA_URL_TEMPLATE:https://www.wikidata.org/wiki/Special:EntityData/{itemId}.json}
+      user-agent: ${WIKIDATA_USER_AGENT:EscapeHub/0.7 (https://github.com/Eragon-24/EscapeHUB-Semester-Project)}
+      puzzles:
+        element-record:
+          item-id: ${WIKIDATA_FACT_ITEM_ID:Q677}
+          language: en
+          clue-property-id: P246
+          answer-property-id: P1086
+          answer-label: atomic number
+          answer-type: POSITIVE_INTEGER
+          prompt-template: 'The external record identifies {label} ({clue}). Enter its {answerLabel} to unlock the cabinet.'
+  puzzles:
+    dynamic:
+      - id: element-record
+        title: Laboratory data lock
+        prompt: Consult the external laboratory record and enter the requested value.
   game-items:
     rooms:
       abandoned-laboratory:

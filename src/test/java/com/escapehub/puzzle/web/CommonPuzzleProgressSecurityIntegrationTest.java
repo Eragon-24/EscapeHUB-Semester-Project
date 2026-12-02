@@ -45,7 +45,7 @@ class CommonPuzzleProgressSecurityIntegrationTest {
     void authenticatedSessionCreatorCanReadProgress() throws Exception {
         mockMvc.perform(get(progressPath(session.id())).with(user("alice")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalPuzzles").value(2))
+                .andExpect(jsonPath("$.totalPuzzles").value(3))
                 .andExpect(jsonPath("$.solvedCount").value(0));
     }
 

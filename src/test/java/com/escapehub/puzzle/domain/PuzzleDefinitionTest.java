@@ -46,6 +46,15 @@ class PuzzleDefinitionTest {
     }
 
     @Test
+    void dynamicAnswerPuzzleIsExplicitlyMarked() {
+        final PuzzleDefinition puzzle = PuzzleDefinition.dynamicAnswerPuzzle(
+                "external-record", "External record", "Find its atomic number", 1);
+
+        assertTrue(puzzle.usesDynamicAnswer());
+        assertTrue(puzzle.solution().isEmpty());
+    }
+
+    @Test
     void oldConstructorsDefaultToOneRequiredPlayer() {
         final PuzzleDefinition puzzle = new PuzzleDefinition("chest", "Question", "42");
 

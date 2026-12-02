@@ -18,6 +18,9 @@ import com.escapehub.gameplay.application.SharedStateService;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
+import com.escapehub.puzzle.application.PuzzleFact;
+import com.escapehub.puzzle.application.PuzzleFactProvider;
+import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -28,6 +31,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -48,6 +52,9 @@ class PuzzleSubmissionControllerTest {
 
     @Autowired
     private SharedStateService sharedState;
+
+    @MockitoBean
+    private PuzzleFactProvider facts;
 
     private MockMvc mockMvc;
     private GameSession session;
@@ -209,6 +216,9 @@ class PuzzleSubmissionControllerTest {
 
     @Test
     void puzzleListShowsPromptButNeverTheSolution() throws Exception {
+        org.mockito.Mockito.when(facts.findByPuzzleId("element-record"))
+                .thenReturn(java.util.Optional.of(new PuzzleFact(
+                        "The external laboratory record identifies Iron (Fe). Enter its atomic number.", "26")));
         final MvcResult result = mockMvc.perform(get("/game-sessions/" + session.id() + "/puzzles")
                         .with(user("bob")))
                 .andExpect(status().isOk())
@@ -222,5 +232,54 @@ class PuzzleSubmissionControllerTest {
         assertEquals("true", com.jayway.jsonpath.JsonPath.read(body, "$[1].actionSequence").toString());
         assertEquals(List.of("inspect", "switch-on", "turn-valve"),
                 com.jayway.jsonpath.JsonPath.read(body, "$[1].actions"));
+        assertTrue(body.contains("Iron (Fe)"));
+        assertFalse(body.contains("atomic number. 26"));
+    }
+
+    @Test
+    void externalPuzzleAcceptsOnlyTheAnswerFromTheStubbedFact() throws Exception {
+        org.mockito.Mockito.when(facts.findByPuzzleId("element-record"))
+                .thenReturn(java.util.Optional.of(new PuzzleFact("Iron (Fe)", "26")));
+
+        mockMvc.perform(post(answerPath(session.id(), "element-record"))
+                        .with(user("alice")).with(csrf()).param("answer", "27"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"));
+        mockMvc.perform(post(answerPath(session.id(), "element-record"))
+                        .with(user("alice")).with(csrf()).param("answer", "26"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    }
+
+    @Test
+    void puzzleListStillReturnsStaticPuzzlesWhenExternalFactIsUnavailable() throws Exception {
+        org.mockito.Mockito.when(facts.findByPuzzleId("element-record"))
+                .thenThrow(new PuzzleFactUnavailableException());
+
+        mockMvc.perform(get("/game-sessions/" + session.id() + "/puzzles").with(user("alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("chest"))
+                .andExpect(jsonPath("$[1].id").value("control-panel"))
+                .andExpect(jsonPath("$[2].id").value("element-record"))
+                .andExpect(jsonPath("$[2].prompt").value(
+                        "The external laboratory record is temporarily unavailable. Please try again."));
+    }
+
+    @Test
+    void unavailableExternalFactCannotCompleteTheDynamicPuzzle() throws Exception {
+        org.mockito.Mockito.when(facts.findByPuzzleId("element-record"))
+                .thenThrow(new PuzzleFactUnavailableException());
+        final List<SharedStateUpdate> stream = new ArrayList<>();
+        channel.subscribe(session.id(), stream::add);
+
+        mockMvc.perform(post(answerPath(session.id(), "element-record"))
+                        .with(user("alice")).with(csrf()).param("answer", "26"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error").exists());
+
+        assertTrue(stream.isEmpty());
+        assertFalse(sharedState.snapshot(session.id(), "alice")
+                .completedPuzzleIds().contains("element-record"));
+        assertUntouched();
     }
 }

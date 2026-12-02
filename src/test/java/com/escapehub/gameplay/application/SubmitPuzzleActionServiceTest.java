@@ -53,7 +53,8 @@ class SubmitPuzzleActionServiceTest {
                 sessions, participants, gameStates, List.of(), new RoomItemCatalog(List.of("lab-notebook")));
         final InMemoryPuzzleCatalog catalog = new InMemoryPuzzleCatalog();
         service = new SubmitPuzzleActionService(sessions, sharedState, gameStates, catalog);
-        answerService = new SubmitPuzzleAnswerService(sessions, sharedState, gameStates, catalog);
+        answerService = new SubmitPuzzleAnswerService(
+                sessions, sharedState, gameStates, catalog, puzzleId -> java.util.Optional.empty());
         session = new CreateGameSessionService(sessions).createSession("alice");
     }
 
