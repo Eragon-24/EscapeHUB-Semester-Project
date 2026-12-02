@@ -45,23 +45,56 @@ public class HttpWikidataWorkLookup implements WikidataWorkLookup {
         final String label = requiredText(entity == null
                 ? null
                 : entity.path("labels").path(puzzle.language()).path("value"));
-        final String rawDate = claimValue(entity, puzzle.publicationDatePropertyId(), "time");
-        final int year = extractYear(rawDate);
-        final String openLibraryId = claimValue(entity, puzzle.openLibraryIdPropertyId(), null);
-        if (!WORK_ID_PATTERN.matcher(openLibraryId).matches()) {
-            throw new IllegalArgumentException("Wikidata Open Library work id is invalid");
-        }
+        final int year = extractEarliestPublicationYear(entity, puzzle.publicationDatePropertyId());
+        final String openLibraryId = extractOpenLibraryWorkId(entity, puzzle.openLibraryIdPropertyId());
         return new WikidataWork(label, year, openLibraryId);
     }
 
-    private static String claimValue(final JsonNode entity, final String propertyId, final String objectField) {
+    private static int extractEarliestPublicationYear(final JsonNode entity, final String propertyId) {
         if (entity == null) {
-            return requiredText(null);
+            throw new IllegalArgumentException("Wikidata entity is missing");
         }
-        final JsonNode value = entity.path("claims").path(propertyId).path(0)
-                .path("mainsnak").path("datavalue").path("value");
-        final JsonNode selected = objectField != null && value.isObject() ? value.path(objectField) : value;
-        return requiredText(selected);
+        final JsonNode claims = entity.path("claims").path(propertyId);
+        if (!claims.isArray() || claims.isEmpty()) {
+            throw new IllegalArgumentException("Wikidata publication date claims are missing");
+        }
+        Integer earliestYear = null;
+        for (final JsonNode claim : claims) {
+            if ("deprecated".equals(claim.path("rank").asText())) {
+                continue;
+            }
+            final JsonNode timeNode = claim.path("mainsnak").path("datavalue").path("value").path("time");
+            if (timeNode.isTextual() && !timeNode.asText().isBlank()) {
+                final int year = extractYear(timeNode.asText().trim());
+                if (earliestYear == null || year < earliestYear) {
+                    earliestYear = year;
+                }
+            }
+        }
+        if (earliestYear == null) {
+            throw new IllegalArgumentException("Wikidata response has no valid publication year");
+        }
+        return earliestYear;
+    }
+
+    private static String extractOpenLibraryWorkId(final JsonNode entity, final String propertyId) {
+        if (entity == null) {
+            throw new IllegalArgumentException("Wikidata entity is missing");
+        }
+        final JsonNode claims = entity.path("claims").path(propertyId);
+        if (!claims.isArray() || claims.isEmpty()) {
+            throw new IllegalArgumentException("Wikidata Open Library id claims are missing");
+        }
+        for (final JsonNode claim : claims) {
+            if ("deprecated".equals(claim.path("rank").asText())) {
+                continue;
+            }
+            final JsonNode valueNode = claim.path("mainsnak").path("datavalue").path("value");
+            if (valueNode.isTextual() && WORK_ID_PATTERN.matcher(valueNode.asText().trim()).matches()) {
+                return valueNode.asText().trim();
+            }
+        }
+        throw new IllegalArgumentException("Wikidata Open Library work id is invalid");
     }
 
     private static int extractYear(final String rawDate) {
