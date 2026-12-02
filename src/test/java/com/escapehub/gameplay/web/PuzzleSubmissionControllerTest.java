@@ -20,6 +20,7 @@ import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.puzzle.application.PuzzleFact;
 import com.escapehub.puzzle.application.PuzzleFactProvider;
+import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -248,5 +249,37 @@ class PuzzleSubmissionControllerTest {
                         .with(user("alice")).with(csrf()).param("answer", "26"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    }
+
+    @Test
+    void puzzleListStillReturnsStaticPuzzlesWhenExternalFactIsUnavailable() throws Exception {
+        org.mockito.Mockito.when(facts.findByPuzzleId("element-record"))
+                .thenThrow(new PuzzleFactUnavailableException());
+
+        mockMvc.perform(get("/game-sessions/" + session.id() + "/puzzles").with(user("alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value("chest"))
+                .andExpect(jsonPath("$[1].id").value("control-panel"))
+                .andExpect(jsonPath("$[2].id").value("element-record"))
+                .andExpect(jsonPath("$[2].prompt").value(
+                        "The external laboratory record is temporarily unavailable. Please try again."));
+    }
+
+    @Test
+    void unavailableExternalFactCannotCompleteTheDynamicPuzzle() throws Exception {
+        org.mockito.Mockito.when(facts.findByPuzzleId("element-record"))
+                .thenThrow(new PuzzleFactUnavailableException());
+        final List<SharedStateUpdate> stream = new ArrayList<>();
+        channel.subscribe(session.id(), stream::add);
+
+        mockMvc.perform(post(answerPath(session.id(), "element-record"))
+                        .with(user("alice")).with(csrf()).param("answer", "26"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.error").exists());
+
+        assertTrue(stream.isEmpty());
+        assertFalse(sharedState.snapshot(session.id(), "alice")
+                .completedPuzzleIds().contains("element-record"));
+        assertUntouched();
     }
 }

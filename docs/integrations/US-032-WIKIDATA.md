@@ -14,7 +14,7 @@ The player-facing dynamic puzzle definition is in `escapehub.puzzles.dynamic` in
 - Application boundary: `PuzzleFactProvider`
 - Internal representation: `PuzzleFact(prompt, answer)`
 - Provider fields used in the example: English label (`labels.en.value`), element symbol (claim `P246`), and atomic number (claim `P1086` quantity `amount`)
-- Validation: the configured entity, label, clue property, and answer property must exist. The selected answer is checked against its configured type (`TEXT` or positive integer). Invalid or unavailable data fails the puzzle request safely with HTTP 503; it is never treated as an answer.
+- Validation: the configured entity, label, clue property, and answer property must exist. The selected answer is checked against its configured type (`TEXT` or positive integer). Invalid or unavailable data shows a temporary-unavailable prompt for the dynamic puzzle while the other puzzles remain available. Submitting the dynamic puzzle returns HTTP 503; missing or invalid data is never treated as an answer.
 
 The provider maps the Wikidata JSON into `PuzzleFact` before gameplay sees it. The configured prompt template can use the entity label, clue value, and answer label. The expected answer stays server-side and is used by `SubmitPuzzleAnswerService`; neither controller nor core puzzle rules read the provider JSON.
 

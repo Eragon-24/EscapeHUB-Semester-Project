@@ -16,9 +16,14 @@ public class PuzzlePromptService {
 
     /** Resolves a prompt without exposing the server-side answer. */
     public String promptFor(final PuzzleDefinition puzzle) {
-        return puzzle.usesDynamicAnswer()
-                ? facts.findByPuzzleId(puzzle.id())
-                        .orElseThrow(PuzzleFactUnavailableException::new).prompt()
-                : puzzle.prompt();
+        if (!puzzle.usesDynamicAnswer()) {
+            return puzzle.prompt();
+        }
+        try {
+            return facts.findByPuzzleId(puzzle.id())
+                    .orElseThrow(PuzzleFactUnavailableException::new).prompt();
+        } catch (final PuzzleFactUnavailableException exception) {
+            return exception.getMessage();
+        }
     }
 }
