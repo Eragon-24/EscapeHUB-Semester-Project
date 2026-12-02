@@ -1,7 +1,7 @@
 package com.escapehub.integration.correlation;
 
 import com.escapehub.integration.wikidata.WikidataProperties;
-import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
+import com.escapehub.integration.reliability.ExternalFailureLog;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.web.client.RestClient;
@@ -33,7 +33,7 @@ public class HttpWikidataWorkLookup implements WikidataWorkLookup {
                     .body(JsonNode.class);
             return mapResponse(response, puzzle);
         } catch (final RestClientException | IllegalArgumentException exception) {
-            throw new PuzzleFactUnavailableException();
+            throw ExternalFailureLog.unavailable("wikidata", exception);
         }
     }
 

@@ -2,7 +2,7 @@ package com.escapehub.integration.wikidata;
 
 import com.escapehub.puzzle.application.PuzzleFact;
 import com.escapehub.puzzle.application.PuzzleFactProvider;
-import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
+import com.escapehub.integration.reliability.ExternalFailureLog;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.web.client.RestClient;
@@ -37,7 +37,7 @@ public class WikidataElementFactProvider implements PuzzleFactProvider {
                     .body(JsonNode.class);
             return Optional.of(mapResponse(response, puzzle));
         } catch (final RestClientException | IllegalArgumentException exception) {
-            throw new PuzzleFactUnavailableException();
+            throw ExternalFailureLog.unavailable("wikidata", exception);
         }
     }
 

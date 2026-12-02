@@ -1,5 +1,6 @@
 package com.escapehub.integration.correlation;
 
+import com.escapehub.integration.reliability.ResilientPuzzleFactProvider;
 import com.escapehub.integration.wikidata.WikidataElementFactProvider;
 import com.escapehub.integration.wikidata.WikidataProperties;
 import com.escapehub.puzzle.application.CompositePuzzleFactProvider;
@@ -29,6 +30,7 @@ public class CorrelatedArchiveConfiguration {
                 new HttpOpenLibraryWorkLookup(builder, correlatedProperties);
         final PuzzleFactProvider correlatedProvider = new CorrelatedArchiveFactProvider(
                 wikidataWorkLookup, openLibraryWorkLookup, correlatedProperties);
-        return new CompositePuzzleFactProvider(List.of(wikidataProvider, correlatedProvider));
+        return new ResilientPuzzleFactProvider(
+                new CompositePuzzleFactProvider(List.of(wikidataProvider, correlatedProvider)));
     }
 }

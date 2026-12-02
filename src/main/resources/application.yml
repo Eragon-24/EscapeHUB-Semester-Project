@@ -26,6 +26,16 @@ management:
 
 escapehub:
   integrations:
+    # US-034: one bounded reliability policy for every external API (see docs/integrations).
+    reliability:
+      connect-timeout: ${EXTERNAL_API_CONNECT_TIMEOUT:2s}
+      read-timeout: ${EXTERNAL_API_READ_TIMEOUT:5s}
+      total-deadline: ${EXTERNAL_API_TOTAL_DEADLINE:10s}
+      max-attempts: ${EXTERNAL_API_MAX_ATTEMPTS:3}
+      retry-initial-delay: 300ms
+      retry-max-delay: 2s
+      min-request-interval: ${EXTERNAL_API_MIN_REQUEST_INTERVAL:1s}
+      max-throttle-wait: 2s
     wikidata:
       entity-data-url-template: ${WIKIDATA_ENTITY_DATA_URL_TEMPLATE:https://www.wikidata.org/wiki/Special:EntityData/{itemId}.json}
       user-agent: ${WIKIDATA_USER_AGENT:EscapeHub/0.7 (https://github.com/Eragon-24/EscapeHUB-Semester-Project)}
