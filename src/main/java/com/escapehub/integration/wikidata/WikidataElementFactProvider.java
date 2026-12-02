@@ -5,13 +5,11 @@ import com.escapehub.puzzle.application.PuzzleFactProvider;
 import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 
 /** Server-side Wikidata adapter that maps configured entity properties into application puzzle facts. */
-@Component
 public class WikidataElementFactProvider implements PuzzleFactProvider {
 
     private static final Pattern POSITIVE_INTEGER = Pattern.compile("\\+?[1-9][0-9]*");
