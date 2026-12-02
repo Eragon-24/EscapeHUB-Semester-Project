@@ -1,4 +1,4 @@
-package com.escapehub.integeation.correlation;
+package com.escapehub.integration.correlation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -7,9 +7,6 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import com.escapehub.integration.correlation.CorrelatedArchiveProperties;
-import com.escapehub.integration.correlation.HttpWikidataWorkLookup;
-import com.escapehub.integration.correlation.WikidataWorkLookup;
 import com.escapehub.integration.wikidata.WikidataProperties;
 import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
 import java.util.Map;
@@ -41,7 +38,7 @@ class HttpWikidataWorkLookupTest {
     }
 
     @Test
-    void selectsEarliestNonDeprecatedPublicationYearWhenMultipleClaimsExist() {
+    void selectsEarliestNormalPublicationYearWhenNoPreferredClaimsExist() {
         final RestClient.Builder builder = RestClient.builder();
         final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         final String multiDateEntity = """
@@ -65,6 +62,40 @@ class HttpWikidataWorkLookupTest {
                 """;
         server.expect(requestTo(ENDPOINT))
                 .andRespond(withSuccess(multiDateEntity, MediaType.APPLICATION_JSON));
+        final HttpWikidataWorkLookup lookup = new HttpWikidataWorkLookup(builder, wikidataProperties());
+
+        final WikidataWorkLookup.WikidataWork work = lookup.fetch(archivePuzzle());
+
+        assertEquals(1859, work.publicationYear());
+        server.verify();
+    }
+
+    @Test
+    void prefersPreferredPublicationYearOverEarlierNormalClaims() {
+        final RestClient.Builder builder = RestClient.builder();
+        final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        final String rankedDateEntity = """
+                {
+                  "entities": {
+                    "Q20124": {
+                      "labels": {"en": {"value": "On the Origin of Species"}},
+                      "claims": {
+                        "P577": [
+                          {"rank": "deprecated", "mainsnak": {"datavalue": {"value": {"time": "+1800-01-01T00:00:00Z"}}}},
+                          {"rank": "normal", "mainsnak": {"datavalue": {"value": {"time": "+1850-01-01T00:00:00Z"}}}},
+                          {"rank": "preferred", "mainsnak": {"datavalue": {"value": {"time": "+1865-01-01T00:00:00Z"}}}},
+                          {"rank": "preferred", "mainsnak": {"datavalue": {"value": {"time": "+1859-11-24T00:00:00Z"}}}}
+                        ],
+                        "P648": [
+                          {"rank": "normal", "mainsnak": {"datavalue": {"value": "OL481122W"}}}
+                        ]
+                      }
+                    }
+                  }
+                }
+                """;
+        server.expect(requestTo(ENDPOINT))
+                .andRespond(withSuccess(rankedDateEntity, MediaType.APPLICATION_JSON));
         final HttpWikidataWorkLookup lookup = new HttpWikidataWorkLookup(builder, wikidataProperties());
 
         final WikidataWorkLookup.WikidataWork work = lookup.fetch(archivePuzzle());

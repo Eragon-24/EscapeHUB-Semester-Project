@@ -58,9 +58,21 @@ public class HttpWikidataWorkLookup implements WikidataWorkLookup {
         if (!claims.isArray() || claims.isEmpty()) {
             throw new IllegalArgumentException("Wikidata publication date claims are missing");
         }
+        final Integer preferredYear = findEarliestYearForRank(claims, "preferred");
+        if (preferredYear != null) {
+            return preferredYear;
+        }
+        final Integer normalYear = findEarliestYearForRank(claims, "normal");
+        if (normalYear != null) {
+            return normalYear;
+        }
+        throw new IllegalArgumentException("Wikidata response has no valid publication year");
+    }
+
+    private static Integer findEarliestYearForRank(final JsonNode claims, final String targetRank) {
         Integer earliestYear = null;
         for (final JsonNode claim : claims) {
-            if ("deprecated".equals(claim.path("rank").asText())) {
+            if (!targetRank.equals(claimRank(claim))) {
                 continue;
             }
             final JsonNode timeNode = claim.path("mainsnak").path("datavalue").path("value").path("time");
@@ -70,9 +82,6 @@ public class HttpWikidataWorkLookup implements WikidataWorkLookup {
                     earliestYear = year;
                 }
             }
-        }
-        if (earliestYear == null) {
-            throw new IllegalArgumentException("Wikidata response has no valid publication year");
         }
         return earliestYear;
     }
@@ -85,8 +94,20 @@ public class HttpWikidataWorkLookup implements WikidataWorkLookup {
         if (!claims.isArray() || claims.isEmpty()) {
             throw new IllegalArgumentException("Wikidata Open Library id claims are missing");
         }
+        final String preferredId = findWorkIdForRank(claims, "preferred");
+        if (preferredId != null) {
+            return preferredId;
+        }
+        final String normalId = findWorkIdForRank(claims, "normal");
+        if (normalId != null) {
+            return normalId;
+        }
+        throw new IllegalArgumentException("Wikidata Open Library work id is invalid");
+    }
+
+    private static String findWorkIdForRank(final JsonNode claims, final String targetRank) {
         for (final JsonNode claim : claims) {
-            if ("deprecated".equals(claim.path("rank").asText())) {
+            if (!targetRank.equals(claimRank(claim))) {
                 continue;
             }
             final JsonNode valueNode = claim.path("mainsnak").path("datavalue").path("value");
@@ -94,7 +115,12 @@ public class HttpWikidataWorkLookup implements WikidataWorkLookup {
                 return valueNode.asText().trim();
             }
         }
-        throw new IllegalArgumentException("Wikidata Open Library work id is invalid");
+        return null;
+    }
+
+    private static String claimRank(final JsonNode claim) {
+        final String rawRank = claim.path("rank").asText();
+        return rawRank == null || rawRank.isBlank() ? "normal" : rawRank;
     }
 
     private static int extractYear(final String rawDate) {
