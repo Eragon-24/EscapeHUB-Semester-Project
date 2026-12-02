@@ -1,5 +1,6 @@
 package com.escapehub.integration.correlation;
 
+import com.escapehub.integration.reliability.ExternalFailureLog;
 import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -36,7 +37,7 @@ public class HttpOpenLibraryWorkLookup implements OpenLibraryWorkLookup {
                     .body(JsonNode.class);
             return mapResponse(response, workId);
         } catch (final RestClientException | IllegalArgumentException exception) {
-            throw new PuzzleFactUnavailableException();
+            throw ExternalFailureLog.unavailable("open-library", exception);
         }
     }
 
