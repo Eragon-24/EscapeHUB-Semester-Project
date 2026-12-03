@@ -13,6 +13,7 @@ import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
+import com.escapehub.puzzle.application.SnapshotTestRepositoryFactory;
 import com.escapehub.puzzle.application.PuzzleFactSnapshotService;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
 
@@ -59,8 +60,8 @@ class SubmitPuzzleActionServiceTest {
         answerService = new SubmitPuzzleAnswerService(
                 sessions, sharedState, gameStates, catalog,
                 new PuzzleFactSnapshotService(
-                        puzzleId -> java.util.Optional.empty(), Clock.fixed(
-                        Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC)));
+                        puzzleId -> java.util.Optional.empty(), SnapshotTestRepositoryFactory.create(), Clock.fixed(
+                                Instant.parse("2026-11-29T10:00:00Z"), ZoneOffset.UTC)));
         session = new CreateGameSessionService(sessions).createSession("alice");
     }
 

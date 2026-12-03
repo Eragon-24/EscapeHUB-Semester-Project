@@ -3,9 +3,6 @@ package com.escapehub.puzzle.application;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
-
 import org.springframework.stereotype.Service;
 
 /**
@@ -15,14 +12,16 @@ import org.springframework.stereotype.Service;
 public class PuzzleFactSnapshotService {
 
     private final PuzzleFactProvider facts;
+    private final PuzzleFactSnapshotRepository snapshots;
     private final Clock clock;
-    private final ConcurrentMap<SnapshotKey, PuzzleFactSnapshot> snapshots = new ConcurrentHashMap<>();
 
     /**
      * Creates the snapshot boundary.
      */
-    public PuzzleFactSnapshotService(final PuzzleFactProvider facts, final Clock clock) {
+    public PuzzleFactSnapshotService(
+            final PuzzleFactProvider facts, final PuzzleFactSnapshotRepository snapshots, final Clock clock) {
         this.facts = facts;
+        this.snapshots = snapshots;
         this.clock = clock;
     }
 
@@ -41,13 +40,13 @@ public class PuzzleFactSnapshotService {
             throw new IllegalArgumentException("Puzzle id must not be blank");
         }
         final String normalizedPuzzleId = puzzleId.trim();
-        final SnapshotKey key = new SnapshotKey(missionRunId, normalizedPuzzleId);
-        return Optional.ofNullable(snapshots.computeIfAbsent(key, ignored -> facts.findByPuzzleId(normalizedPuzzleId)
-                .map(fact -> new PuzzleFactSnapshot(
-                        missionRunId, normalizedPuzzleId, fact, facts.sourceName(), clock.instant()))
-                .orElse(null)));
-    }
-
-    private record SnapshotKey(UUID missionRunId, String puzzleId) {
+        final Optional<PuzzleFactSnapshot> existing = snapshots.findByRunIdAndPuzzleId(
+                missionRunId, normalizedPuzzleId);
+        if (existing.isPresent()) {
+            return existing;
+        }
+        return facts.findByPuzzleId(normalizedPuzzleId)
+                .map(fact -> snapshots.saveIfAbsent(new PuzzleFactSnapshot(
+                        missionRunId, normalizedPuzzleId, fact, facts.sourceName(), clock.instant())));
     }
 }

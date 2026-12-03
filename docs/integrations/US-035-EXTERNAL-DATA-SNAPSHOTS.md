@@ -4,7 +4,7 @@
 
 External puzzle snapshots are keyed by `MissionRun.id`, plus puzzle id. `MissionRun` is an implemented execution entity: a game session owns one active run at a time, and each run owns its gameplay state. Snapshots are not session-wide and are never reused by a different run, including a later run in the same session.
 
-`PuzzleFactSnapshotService` is the application boundary. On the first request for a dynamic puzzle in a run, it asks the configured `PuzzleFactProvider` for a validated fact, then stores that immutable fact for subsequent prompt rendering and answer validation. The snapshot records the source name and capture time. Failed retrieval is not cached; the existing unavailable-data behavior applies and a later request can retry. Snapshot storage is in process memory and is cleared by an application restart. Durable snapshot storage and save/resume across restarts are not part of this milestone.
+`PuzzleFactSnapshotService` is the application boundary. On the first request for a dynamic puzzle in a run, it asks the configured `PuzzleFactProvider` for a validated fact, then stores that immutable fact through `PuzzleFactSnapshotRepository` for subsequent prompt rendering and answer validation. The JDBC adapter uses the application's configured datasource: local development uses the already-configured H2 database, and PostgreSQL uses migration V8. The database key is `(mission_run_id, puzzle_id)`, so separate runs cannot overwrite one another. The snapshot records the source name and capture time. Failed retrieval is not cached; the existing unavailable-data behavior applies and a later request can retry. The local profile's H2 database is in-memory, so its rows are lost when the process exits; the PostgreSQL profile stores rows durably. Restoring a run and its snapshot as one save/resume operation remains outside this milestone and is deferred to US-038/US-039.
 
 ## Field classification
 
@@ -25,6 +25,7 @@ This demo currently consumes no refreshable, non-critical external gameplay fiel
 - A provider change after capture cannot change the clue or accepted answer during that run.
 - A changed provider response can be captured by a new run without sharing data with the previous run.
 - Refreshable information, if introduced under the policy above, cannot mutate the puzzle snapshot or gameplay state.
-- The in-memory snapshot cache is process-local. Full persistence/recovery after restart is deferred to save/resume stories US-038 and US-039.
+- Snapshot records use the configured database; in local mode, H2 itself is in-memory and cleared on process exit.
+- PostgreSQL snapshots are durable, but a full save/resume workflow that restores the matching run and gameplay state is deferred to US-038 and US-039.
 
-Tests use a changing provider fixture to verify snapshot stability, source/capture metadata, and a distinct capture for a different run.
+Tests use a changing provider fixture and an isolated H2 database to verify snapshot stability across service instances, source/capture metadata, and a distinct capture for a different run.

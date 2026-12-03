@@ -1,7 +1,6 @@
 package com.escapehub.puzzle.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -34,15 +33,16 @@ class PuzzleFactSnapshotServiceTest {
                 return "test-provider";
             }
         };
+        final PuzzleFactSnapshotRepository repository = SnapshotTestRepositoryFactory.create();
         final PuzzleFactSnapshotService snapshots = new PuzzleFactSnapshotService(
-                provider, Clock.fixed(CAPTURE_TIME, ZoneOffset.UTC));
+                provider, repository, Clock.fixed(CAPTURE_TIME, ZoneOffset.UTC));
         final UUID missionRunId = UUID.randomUUID();
 
         final PuzzleFactSnapshot captured = snapshots.snapshotFor(missionRunId, "element-record").orElseThrow();
         liveFact.set(new PuzzleFact("Changed clue", "27"));
         final PuzzleFactSnapshot reused = snapshots.snapshotFor(missionRunId, "element-record").orElseThrow();
 
-        assertSame(captured, reused);
+        assertEquals(captured, reused);
         assertEquals("First clue", reused.fact().prompt());
         assertEquals("26", reused.fact().answer());
         assertEquals("test-provider", reused.source());
@@ -54,15 +54,22 @@ class PuzzleFactSnapshotServiceTest {
     void aDifferentMissionRunCapturesItsOwnCurrentFact() {
         final AtomicReference<PuzzleFact> liveFact =
                 new AtomicReference<>(new PuzzleFact("First clue", "26"));
-        final PuzzleFactSnapshotService snapshots = new PuzzleFactSnapshotService(
-                puzzleId -> Optional.of(liveFact.get()), Clock.fixed(CAPTURE_TIME, ZoneOffset.UTC));
+        final PuzzleFactSnapshotRepository repository = SnapshotTestRepositoryFactory.create();
+        final Clock clock = Clock.fixed(CAPTURE_TIME, ZoneOffset.UTC);
+        final PuzzleFactProvider provider = puzzleId -> Optional.of(liveFact.get());
         final UUID firstRunId = UUID.randomUUID();
         final UUID secondRunId = UUID.randomUUID();
 
-        final PuzzleFactSnapshot firstRun = snapshots.snapshotFor(firstRunId, "element-record").orElseThrow();
+        final PuzzleFactSnapshot firstRun = new PuzzleFactSnapshotService(provider, repository, clock)
+                .snapshotFor(firstRunId, "element-record").orElseThrow();
         liveFact.set(new PuzzleFact("Changed clue", "27"));
-        final PuzzleFactSnapshot secondRun = snapshots.snapshotFor(secondRunId, "element-record").orElseThrow();
+        final PuzzleFactSnapshotService restartedService = new PuzzleFactSnapshotService(provider, repository, clock);
+        final PuzzleFactSnapshot sameRunAgain = restartedService
+                .snapshotFor(firstRunId, "element-record").orElseThrow();
+        final PuzzleFactSnapshot secondRun = restartedService
+                .snapshotFor(secondRunId, "element-record").orElseThrow();
 
+        assertEquals("26", sameRunAgain.fact().answer());
         assertEquals("26", firstRun.fact().answer());
         assertEquals("27", secondRun.fact().answer());
         assertEquals(firstRunId, firstRun.missionRunId());

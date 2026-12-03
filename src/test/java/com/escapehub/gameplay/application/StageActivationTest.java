@@ -16,6 +16,7 @@ import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
+import com.escapehub.puzzle.application.SnapshotTestRepositoryFactory;
 import com.escapehub.puzzle.application.PuzzleFactSnapshotService;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
 
@@ -55,7 +56,9 @@ class StageActivationTest {
                 sessions, participants, gameStates, List.of(), new RoomItemCatalog(List.of("lab-notebook")));
         answers = new SubmitPuzzleAnswerService(
                 sessions, sharedState, gameStates, new InMemoryPuzzleCatalog(),
-                new PuzzleFactSnapshotService(puzzleId -> java.util.Optional.empty(), Clock.systemUTC()));
+                new PuzzleFactSnapshotService(
+                        puzzleId -> java.util.Optional.empty(), SnapshotTestRepositoryFactory.create(),
+                        Clock.systemUTC()));
         session = new CreateGameSessionService(sessions).createSession("alice");
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
     }
