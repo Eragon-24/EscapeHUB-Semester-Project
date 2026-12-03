@@ -5,14 +5,17 @@ import com.escapehub.gameplay.application.PuzzleSubmissionResult;
 import com.escapehub.gameplay.application.SharedStateService;
 import com.escapehub.gameplay.application.SubmitPuzzleActionService;
 import com.escapehub.gameplay.application.SubmitPuzzleAnswerService;
+import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.puzzle.application.PuzzleCatalog;
 import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
 import com.escapehub.puzzle.application.PuzzlePromptService;
+
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -41,8 +44,8 @@ public class PuzzleSubmissionController {
      * Creates the controller.
      *
      * @param submitService the answer submission use case
-     * @param sharedState used to check that the user takes part in the session
-     * @param catalog the configured puzzles
+     * @param sharedState   used to check that the user takes part in the session
+     * @param catalog       the configured puzzles
      */
     public PuzzleSubmissionController(
             final SubmitPuzzleAnswerService submitService,
@@ -67,11 +70,12 @@ public class PuzzleSubmissionController {
     @GetMapping("/game-sessions/{sessionId}/puzzles")
     public List<PuzzleView> puzzles(@PathVariable final UUID sessionId, final Principal principal) {
         sharedState.requireParticipant(sessionId, principal.getName());
+        final GameState execution = sharedState.snapshot(sessionId, principal.getName());
         return catalog.findAll().stream()
                 .map(p -> {
                     return new PuzzleView(
                             p.id(),
-                            prompts.promptFor(p),
+                            prompts.promptFor(p, execution.missionRunId()),
                             p.isActionSequencePuzzle(),
                             p.requiredActions().stream().distinct().sorted().toList());
                 })
@@ -82,8 +86,8 @@ public class PuzzleSubmissionController {
      * Submits an answer for a puzzle of the session.
      *
      * @param sessionId the participant's game session
-     * @param puzzleId the puzzle
-     * @param answer the submitted answer
+     * @param puzzleId  the puzzle
+     * @param answer    the submitted answer
      * @param principal the authenticated user
      * @return whether the answer was accepted, rejected, or the puzzle was already solved, with feedback
      */
@@ -96,7 +100,9 @@ public class PuzzleSubmissionController {
         return submitService.submit(sessionId, principal.getName(), puzzleId, answer);
     }
 
-    /** Submits one action in the configured sequence for an ordered puzzle. */
+    /**
+     * Submits one action in the configured sequence for an ordered puzzle.
+     */
     @PostMapping("/game-sessions/{sessionId}/puzzles/{puzzleId}/actions/{actionId}")
     public PuzzleActionSubmissionResult submitAction(
             @PathVariable final UUID sessionId,
@@ -128,13 +134,17 @@ public class PuzzleSubmissionController {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
     }
 
-    /** Maps unsupported puzzle operations to 400. */
+    /**
+     * Maps unsupported puzzle operations to 400.
+     */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> badRequest(final IllegalArgumentException e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
     }
 
-    /** Reports an unavailable or invalid upstream record without treating it as a valid puzzle answer. */
+    /**
+     * Reports an unavailable or invalid upstream record without treating it as a valid puzzle answer.
+     */
     @ExceptionHandler(PuzzleFactUnavailableException.class)
     public ResponseEntity<Map<String, String>> unavailableFact(final PuzzleFactUnavailableException exception) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
@@ -144,7 +154,7 @@ public class PuzzleSubmissionController {
     /**
      * A puzzle as shown to the players.
      *
-     * @param id the puzzle id
+     * @param id     the puzzle id
      * @param prompt the question
      */
     public record PuzzleView(String id, String prompt, boolean actionSequence, List<String> actions) {

@@ -150,4 +150,5 @@ The HTML report is written under `target/pit-reports/`. Mutation testing is inte
 - [ADR template](docs/decisions/ADR-TEMPLATE.md)
 - [US-034 external API reliability](docs/integrations/US-034-EXTERNAL-API-RELIABILITY.md)
 - [US-032 Wikidata integration](docs/integrations/US-032-WIKIDATA.md)
+- [US-035 external data snapshots](docs/integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md)
 - [Contribution workflow](CONTRIBUTING.md)

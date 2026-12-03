@@ -34,6 +34,6 @@ No API key or browser-side secret is required. The server sends the configured U
 
 ## Usage restrictions and limitations
 
-Wikimedia requires a meaningful User-Agent for API requests and applies usage/rate limits. Keep requests server-side, identify this application, and avoid unnecessary calls. Wikidata's structured data is published under CC0; this puzzle currently uses factual values and does not copy article text or images. The value is requested when the puzzle list is loaded and again when its answer is submitted; caching and refresh policy are intentionally left for US-035.
+Wikimedia requires a meaningful User-Agent for API requests and applies usage/rate limits. Keep requests server-side, identify this application, and avoid unnecessary calls. Wikidata's structured data is published under CC0; this puzzle currently uses factual values and does not copy article text or images. US-035 captures the mapped prompt and answer once for the active mission run; puzzle listing and answer validation reuse that same snapshot. See [US-035 external data snapshots](US-035-EXTERNAL-DATA-SNAPSHOTS.md) for the scope, refresh policy, and restart limitation.
 
 Sources: [Wikidata entity data access](https://www.wikidata.org/wiki/Wikidata%3AData_access/en), [Wikimedia API access policy](https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy), [Wikidata licensing](https://www.wikidata.org/wiki/Wikidata:Copyright).

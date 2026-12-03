@@ -1,16 +1,20 @@
 package com.escapehub.gameplay.application;
 
 import com.escapehub.gameplay.domain.GameSession;
+import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.puzzle.application.PuzzleCatalog;
-import com.escapehub.puzzle.application.PuzzleFactProvider;
+import com.escapehub.puzzle.application.PuzzleFactSnapshot;
+import com.escapehub.puzzle.application.PuzzleFactSnapshotService;
 import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
 import com.escapehub.puzzle.domain.AnswerValidator;
 import com.escapehub.puzzle.domain.PuzzleDefinition;
+
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.UUID;
+
 import org.springframework.stereotype.Service;
 
 /**
@@ -26,48 +30,50 @@ import org.springframework.stereotype.Service;
 @Service
 public class SubmitPuzzleAnswerService {
 
-    /** Items the team receives for solving a puzzle (US-024). Puzzles without an entry give no item. */
+    /**
+     * Items the team receives for solving a puzzle (US-024). Puzzles without an entry give no item.
+     */
     private static final Map<String, Set<ItemType>> REWARDS = Map.of("chest", Set.of(ItemType.LAB_KEY));
 
     private final GameSessionRepository sessions;
     private final SharedStateService sharedState;
     private final GameStateService gameStates;
     private final PuzzleCatalog catalog;
-    private final PuzzleFactProvider facts;
+    private final PuzzleFactSnapshotService snapshots;
     private final AnswerValidator validator = new AnswerValidator();
 
     /**
      * Creates the service.
      *
-     * @param sessions session metadata
+     * @param sessions    session metadata
      * @param sharedState shared state of the sessions (also checks participation)
-     * @param gameStates the service that changes, persists and publishes the game state
-     * @param catalog configured puzzles
+     * @param gameStates  the service that changes, persists and publishes the game state
+     * @param catalog     configured puzzles
      */
     public SubmitPuzzleAnswerService(
             final GameSessionRepository sessions,
             final SharedStateService sharedState,
             final GameStateService gameStates,
             final PuzzleCatalog catalog,
-            final PuzzleFactProvider facts) {
+            final PuzzleFactSnapshotService snapshots) {
         this.sessions = sessions;
         this.sharedState = sharedState;
         this.gameStates = gameStates;
         this.catalog = catalog;
-        this.facts = facts;
+        this.snapshots = snapshots;
     }
 
     /**
      * Submits an answer for a puzzle.
      *
      * @param sessionId the participant's current game session
-     * @param username the submitting participant
-     * @param puzzleId the puzzle
-     * @param answer the submitted answer
+     * @param username  the submitting participant
+     * @param puzzleId  the puzzle
+     * @param answer    the submitted answer
      * @return the feedback for the participant
-     * @throws NoSuchElementException when the session or the puzzle does not exist
+     * @throws NoSuchElementException                                    when the session or the puzzle does not exist
      * @throws org.springframework.security.access.AccessDeniedException when the user is not a participant
-     * @throws IllegalStateException when the session is no longer active
+     * @throws IllegalStateException                                     when the session is no longer active
      */
     public PuzzleSubmissionResult submit(
             final UUID sessionId, final String username, final String puzzleId, final String answer) {
@@ -78,12 +84,14 @@ public class SubmitPuzzleAnswerService {
             return PuzzleSubmissionResult.rejected(puzzle.id());
         }
         // snapshot() also initializes the game of the session when needed
-        if (sharedState.snapshot(sessionId, username).completedPuzzleIds().contains(puzzle.id())) {
+        final GameState execution = sharedState.snapshot(sessionId, username);
+        if (execution.completedPuzzleIds().contains(puzzle.id())) {
             return PuzzleSubmissionResult.alreadySolved(puzzle.id());
         }
         final String expectedAnswer = puzzle.usesDynamicAnswer()
-                ? facts.findByPuzzleId(puzzle.id())
-                        .orElseThrow(PuzzleFactUnavailableException::new).answer()
+                ? snapshots.snapshotFor(execution.missionRunId(), puzzle.id())
+                .map(PuzzleFactSnapshot::fact)
+                .orElseThrow(PuzzleFactUnavailableException::new).answer()
                 : puzzle.solution();
         if (!validator.validate(answer, expectedAnswer)) {
             return PuzzleSubmissionResult.rejected(puzzle.id());
@@ -91,7 +99,7 @@ public class SubmitPuzzleAnswerService {
         final GameSession session = sessions.findById(sessionId)
                 .orElseThrow(() -> new NoSuchElementException("Η συνεδρία δεν βρέθηκε."));
         final boolean completedNow = gameStates.completePuzzle(
-                session.joinCode(), username.trim(), puzzle.id(), REWARDS.getOrDefault(puzzle.id(), Set.of()))
+                        session.joinCode(), username.trim(), puzzle.id(), REWARDS.getOrDefault(puzzle.id(), Set.of()))
                 .isPresent();
         return completedNow
                 ? PuzzleSubmissionResult.accepted(puzzle.id())

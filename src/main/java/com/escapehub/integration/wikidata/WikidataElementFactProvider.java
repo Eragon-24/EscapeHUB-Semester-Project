@@ -2,6 +2,12 @@ package com.escapehub.integration.wikidata;
 
 import com.escapehub.puzzle.application.PuzzleFact;
 import com.escapehub.puzzle.application.PuzzleFactProvider;
+import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
+
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import org.springframework.stereotype.Component;
 import com.escapehub.integration.reliability.ExternalFailureLog;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -9,6 +15,10 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 
+/**
+ * Server-side Wikidata adapter that maps configured entity properties into application puzzle facts.
+ */
+@Component
 /** Server-side Wikidata adapter that maps configured entity properties into application puzzle facts. */
 public class WikidataElementFactProvider implements PuzzleFactProvider {
 
@@ -17,10 +27,17 @@ public class WikidataElementFactProvider implements PuzzleFactProvider {
     private final RestClient client;
     private final WikidataProperties properties;
 
-    /** Creates the client with a Wikimedia-identifiable User-Agent. */
+    /**
+     * Creates the client with a Wikimedia-identifiable User-Agent.
+     */
     public WikidataElementFactProvider(final RestClient.Builder builder, final WikidataProperties properties) {
         this.client = builder.build();
         this.properties = properties;
+    }
+
+    @Override
+    public String sourceName() {
+        return "Wikidata";
     }
 
     @Override
@@ -40,6 +57,7 @@ public class WikidataElementFactProvider implements PuzzleFactProvider {
             throw ExternalFailureLog.unavailable("wikidata", exception);
         }
     }
+
 
     private PuzzleFact mapResponse(final JsonNode response, final WikidataProperties.FactPuzzle puzzle) {
         final JsonNode entity = response == null

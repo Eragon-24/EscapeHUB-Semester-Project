@@ -16,16 +16,22 @@ import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
+import com.escapehub.puzzle.application.PuzzleFactSnapshotService;
+import com.escapehub.puzzle.application.SnapshotTestRepositoryFactory;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
+
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
-/** US-026: solving a puzzle activates the correct next stage, once and only on the server. */
+/**
+ * US-026: solving a puzzle activates the correct next stage, once and only on the server.
+ */
 class StageActivationTest {
 
     private static final String CORRECT = "483920";
@@ -49,7 +55,10 @@ class StageActivationTest {
         sharedState = new SharedStateService(
                 sessions, participants, gameStates, List.of(), new RoomItemCatalog(List.of("lab-notebook")));
         answers = new SubmitPuzzleAnswerService(
-                sessions, sharedState, gameStates, new InMemoryPuzzleCatalog(), puzzleId -> java.util.Optional.empty());
+                sessions, sharedState, gameStates, new InMemoryPuzzleCatalog(),
+                new PuzzleFactSnapshotService(
+                        puzzleId -> java.util.Optional.empty(), SnapshotTestRepositoryFactory.create(),
+                        Clock.systemUTC()));
         session = new CreateGameSessionService(sessions).createSession("alice");
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
     }
