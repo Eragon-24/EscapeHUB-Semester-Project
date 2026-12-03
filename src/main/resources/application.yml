@@ -26,6 +26,16 @@ management:
 
 escapehub:
   integrations:
+    # US-034: one bounded reliability policy for every external API (see docs/integrations).
+    reliability:
+      connect-timeout: ${EXTERNAL_API_CONNECT_TIMEOUT:2s}
+      read-timeout: ${EXTERNAL_API_READ_TIMEOUT:5s}
+      total-deadline: ${EXTERNAL_API_TOTAL_DEADLINE:10s}
+      max-attempts: ${EXTERNAL_API_MAX_ATTEMPTS:3}
+      retry-initial-delay: 300ms
+      retry-max-delay: 2s
+      min-request-interval: ${EXTERNAL_API_MIN_REQUEST_INTERVAL:1s}
+      max-throttle-wait: 2s
     wikidata:
       entity-data-url-template: ${WIKIDATA_ENTITY_DATA_URL_TEMPLATE:https://www.wikidata.org/wiki/Special:EntityData/{itemId}.json}
       user-agent: ${WIKIDATA_USER_AGENT:EscapeHub/0.7 (https://github.com/Eragon-24/EscapeHUB-Semester-Project)}
@@ -38,11 +48,24 @@ escapehub:
           answer-label: atomic number
           answer-type: POSITIVE_INTEGER
           prompt-template: 'The external record identifies {label} ({clue}). Enter its {answerLabel} to unlock the cabinet.'
+    correlated-archive:
+      open-library-work-url-template: ${OPEN_LIBRARY_WORK_URL_TEMPLATE:https://openlibrary.org/works/{workId}.json}
+      user-agent: ${OPEN_LIBRARY_USER_AGENT:EscapeHub/0.7 (https://github.com/Eragon-24/EscapeHUB-Semester-Project)}
+      puzzles:
+        archive-record:
+          wikidata-item-id: ${CORRELATED_WIKIDATA_ITEM_ID:Q20124}
+          language: en
+          publication-date-property-id: P577
+          open-library-id-property-id: P648
+          prompt-template: 'Cross-referenced archive record: "{wikidataTitle}" (Open Library {openLibraryWorkId}: "{openLibraryTitle}"). Enter the verified publication year.'
   puzzles:
     dynamic:
       - id: element-record
         title: Laboratory data lock
         prompt: Consult the external laboratory record and enter the requested value.
+      - id: archive-record
+        title: Correlated archive lock
+        prompt: Cross-reference the archive records and enter the verified publication year.
   game-items:
     rooms:
       abandoned-laboratory:

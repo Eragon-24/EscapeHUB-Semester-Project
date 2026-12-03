@@ -8,6 +8,9 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
+import com.escapehub.integration.reliability.ExternalFailureLog;
+import java.util.Optional;
+import java.util.regex.Pattern;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
@@ -16,6 +19,7 @@ import tools.jackson.databind.JsonNode;
  * Server-side Wikidata adapter that maps configured entity properties into application puzzle facts.
  */
 @Component
+/** Server-side Wikidata adapter that maps configured entity properties into application puzzle facts. */
 public class WikidataElementFactProvider implements PuzzleFactProvider {
 
     private static final Pattern POSITIVE_INTEGER = Pattern.compile("\\+?[1-9][0-9]*");
@@ -45,7 +49,7 @@ public class WikidataElementFactProvider implements PuzzleFactProvider {
                     .body(JsonNode.class);
             return Optional.of(mapResponse(response, puzzle));
         } catch (final RestClientException | IllegalArgumentException exception) {
-            throw new PuzzleFactUnavailableException();
+            throw ExternalFailureLog.unavailable("wikidata", exception);
         }
     }
 
