@@ -36,6 +36,11 @@ public class WikidataElementFactProvider implements PuzzleFactProvider {
     }
 
     @Override
+    public String sourceName() {
+        return "Wikidata";
+    }
+
+    @Override
     public Optional<PuzzleFact> findByPuzzleId(final String puzzleId) {
         final WikidataProperties.FactPuzzle puzzle = properties.puzzles().get(puzzleId);
         if (puzzle == null) {
@@ -53,10 +58,6 @@ public class WikidataElementFactProvider implements PuzzleFactProvider {
         }
     }
 
-    @Override
-    public String sourceName() {
-        return "Wikidata";
-    }
 
     private PuzzleFact mapResponse(final JsonNode response, final WikidataProperties.FactPuzzle puzzle) {
         final JsonNode entity = response == null

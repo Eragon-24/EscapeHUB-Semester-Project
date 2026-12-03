@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.web.client.RestClient;
@@ -22,6 +23,7 @@ class ExternalApiWiringTest {
     private RestClient.Builder builder;
 
     @Autowired
+    @Qualifier("puzzleFactProvider")
     private PuzzleFactProvider facts;
 
     @Autowired

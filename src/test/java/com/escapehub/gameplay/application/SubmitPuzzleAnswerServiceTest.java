@@ -12,15 +12,15 @@ import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
+import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
-import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
-import com.escapehub.puzzle.application.SnapshotTestRepositoryFactory;
-import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
 import com.escapehub.puzzle.application.PuzzleFact;
 import com.escapehub.puzzle.application.PuzzleFactSnapshotService;
+import com.escapehub.puzzle.application.SnapshotTestRepositoryFactory;
+import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
 
 import java.time.Clock;
 import java.time.Instant;

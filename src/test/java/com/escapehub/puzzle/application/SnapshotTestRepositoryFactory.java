@@ -11,7 +11,6 @@ public final class SnapshotTestRepositoryFactory {
     private SnapshotTestRepositoryFactory() {
     }
 
-    /** Creates a repository with an isolated in-memory H2 database. */
     public static PuzzleFactSnapshotRepository create() {
         final DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 "jdbc:h2:mem:snapshot_" + UUID.randomUUID().toString().replace("-", "")

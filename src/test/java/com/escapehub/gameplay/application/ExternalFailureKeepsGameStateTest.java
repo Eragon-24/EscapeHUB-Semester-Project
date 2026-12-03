@@ -22,7 +22,9 @@ import com.escapehub.integration.wikidata.WikidataElementFactProvider;
 import com.escapehub.integration.wikidata.WikidataProperties;
 import com.escapehub.puzzle.application.PuzzleFact;
 import com.escapehub.puzzle.application.PuzzleFactProvider;
+import com.escapehub.puzzle.application.PuzzleFactSnapshotService;
 import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
+import com.escapehub.puzzle.application.SnapshotTestRepositoryFactory;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
 import com.escapehub.puzzle.infrastructure.PuzzleCatalogProperties;
 import java.io.IOException;
@@ -65,7 +67,10 @@ class ExternalFailureKeepsGameStateTest {
         final InMemoryPuzzleCatalog catalog = new InMemoryPuzzleCatalog(new PuzzleCatalogProperties(List.of(
                 new PuzzleCatalogProperties.DynamicPuzzle(PUZZLE, "External record", "Find the atomic number"))));
         service = new SubmitPuzzleAnswerService(sessions, sharedState, gameStates, catalog,
-                puzzleId -> facts.get().findByPuzzleId(puzzleId));
+                new PuzzleFactSnapshotService(
+                        puzzleId -> facts.get().findByPuzzleId(puzzleId),
+                        SnapshotTestRepositoryFactory.create(),
+                        Clock.systemUTC()));
         session = new CreateGameSessionService(sessions).createSession("alice");
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
     }

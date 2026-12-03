@@ -28,7 +28,6 @@ public class JdbcPuzzleFactSnapshotRepository implements PuzzleFactSnapshotRepos
 
     private final JdbcTemplate jdbcTemplate;
 
-    /** Creates the database adapter. */
     public JdbcPuzzleFactSnapshotRepository(final JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -55,7 +54,8 @@ public class JdbcPuzzleFactSnapshotRepository implements PuzzleFactSnapshotRepos
                     snapshot.source(),
                     Timestamp.from(snapshot.capturedAt()));
         } catch (final DuplicateKeyException duplicate) {
-            return findByRunIdAndPuzzleId(snapshot.missionRunId(), snapshot.puzzleId()).orElseThrow(() -> duplicate);
+            return findByRunIdAndPuzzleId(snapshot.missionRunId(), snapshot.puzzleId())
+                    .orElseThrow(() -> duplicate);
         }
         return snapshot;
     }

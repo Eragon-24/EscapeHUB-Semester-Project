@@ -21,19 +21,17 @@ import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.puzzle.application.PuzzleFact;
 import com.escapehub.puzzle.application.PuzzleFactProvider;
 import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -55,7 +53,7 @@ class PuzzleSubmissionControllerTest {
     @Autowired
     private SharedStateService sharedState;
 
-    @MockitoBean
+    @MockitoBean(name = "puzzleFactProvider")
     private PuzzleFactProvider facts;
 
     private MockMvc mockMvc;
@@ -222,10 +220,6 @@ class PuzzleSubmissionControllerTest {
         org.mockito.Mockito.when(facts.findByPuzzleId("element-record"))
                 .thenReturn(java.util.Optional.of(new PuzzleFact(
                         "The external laboratory record identifies Iron (Fe). Enter its atomic number.", "26")));
-        org.mockito.Mockito.when(facts.findByPuzzleId("archive-record"))
-                .thenReturn(java.util.Optional.of(new PuzzleFact(
-                        "Cross-referenced archive record: \"On the Origin of Species\" (Open Library OL481122W).",
-                        "1859")));
         final MvcResult result = mockMvc.perform(get("/game-sessions/" + session.id() + "/puzzles")
                         .with(user("bob")))
                 .andExpect(status().isOk())

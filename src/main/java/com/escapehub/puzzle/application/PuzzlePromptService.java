@@ -1,9 +1,7 @@
 package com.escapehub.puzzle.application;
 
 import com.escapehub.puzzle.domain.PuzzleDefinition;
-
 import java.util.UUID;
-
 import org.springframework.stereotype.Service;
 
 /**
@@ -31,7 +29,8 @@ public class PuzzlePromptService {
         try {
             return snapshots.snapshotFor(missionRunId, puzzle.id())
                     .map(PuzzleFactSnapshot::fact)
-                    .orElseThrow(PuzzleFactUnavailableException::new).prompt();
+                    .orElseThrow(PuzzleFactUnavailableException::new)
+                    .prompt();
         } catch (final PuzzleFactUnavailableException exception) {
             return exception.getMessage();
         }

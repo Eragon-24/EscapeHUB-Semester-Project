@@ -3,6 +3,7 @@ package com.escapehub.puzzle.application;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 /**
@@ -15,23 +16,15 @@ public class PuzzleFactSnapshotService {
     private final PuzzleFactSnapshotRepository snapshots;
     private final Clock clock;
 
-    /**
-     * Creates the snapshot boundary.
-     */
     public PuzzleFactSnapshotService(
-            final PuzzleFactProvider facts, final PuzzleFactSnapshotRepository snapshots, final Clock clock) {
+            @Qualifier("puzzleFactProvider") final PuzzleFactProvider facts,
+            final PuzzleFactSnapshotRepository snapshots,
+            final Clock clock) {
         this.facts = facts;
         this.snapshots = snapshots;
         this.clock = clock;
     }
 
-    /**
-     * Gets the immutable fact for a puzzle in a mission run, capturing it only on first access.
-     *
-     * @param missionRunId the execution that owns the snapshot
-     * @param puzzleId     the dynamic puzzle
-     * @return the stable snapshot, if the provider supports the puzzle
-     */
     public Optional<PuzzleFactSnapshot> snapshotFor(final UUID missionRunId, final String puzzleId) {
         if (missionRunId == null) {
             throw new IllegalArgumentException("Mission run id must not be null");

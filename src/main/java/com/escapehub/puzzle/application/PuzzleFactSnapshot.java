@@ -14,9 +14,6 @@ public record PuzzleFactSnapshot(
         String source,
         Instant capturedAt) {
 
-    /**
-     * Validates the execution-scoped snapshot metadata.
-     */
     public PuzzleFactSnapshot {
         Objects.requireNonNull(missionRunId, "Mission run id must not be null");
         if (puzzleId == null || puzzleId.isBlank()) {

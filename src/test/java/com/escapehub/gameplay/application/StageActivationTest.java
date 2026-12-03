@@ -16,8 +16,8 @@ import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
-import com.escapehub.puzzle.application.SnapshotTestRepositoryFactory;
 import com.escapehub.puzzle.application.PuzzleFactSnapshotService;
+import com.escapehub.puzzle.application.SnapshotTestRepositoryFactory;
 import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
 
 import java.time.Clock;
