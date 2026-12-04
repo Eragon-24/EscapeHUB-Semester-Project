@@ -8,4 +8,5 @@ interface SpringDataCollectedEvidenceRepository
         extends JpaRepository<CollectedEvidenceEntity, UUID> {
 
     List<CollectedEvidenceEntity> findBySessionIdOrderByDiscoveredAtAsc(UUID sessionId);
+    List<CollectedEvidenceEntity> findByMissionRunIdOrderByDiscoveredAtAsc(UUID missionRunId);
 }
