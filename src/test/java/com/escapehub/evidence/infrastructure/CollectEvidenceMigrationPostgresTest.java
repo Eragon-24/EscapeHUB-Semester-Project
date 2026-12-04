@@ -35,6 +35,9 @@ class CollectedEvidenceMigrationPostgresTest {
         final UUID sessionId = UUID.randomUUID();
         jdbc.update("INSERT INTO game_session (id, join_code, creator_user_id) VALUES (?, ?, ?)",
                 sessionId, suffix.toUpperCase(java.util.Locale.ROOT), userId);
+        jdbc.update("INSERT INTO mission_run (id, session_id, run_number, status, started_at) "
+                        + "VALUES (?, ?, 1, 'ACTIVE', CURRENT_TIMESTAMP)",
+                sessionId, sessionId);
         return sessionId;
     }
 

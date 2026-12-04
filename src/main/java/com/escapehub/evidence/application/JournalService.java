@@ -3,8 +3,10 @@ package com.escapehub.evidence.application;
 import com.escapehub.evidence.domain.EvidenceCatalog;
 import com.escapehub.evidence.domain.EvidenceEntry;
 import com.escapehub.gameplay.application.GameSessionRepository;
+import com.escapehub.gameplay.application.MissionRunRepository;
 import com.escapehub.gameplay.application.SessionParticipantsRepository;
 import com.escapehub.gameplay.domain.GameSession;
+import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import java.time.Instant;
 import java.util.List;
@@ -23,6 +25,7 @@ public class JournalService {
     private final GameSessionRepository gameSessionRepository;
     private final SessionParticipantsRepository participantsRepository;
     private final EvidenceRepository evidenceRepository;
+    private final MissionRunRepository missionRuns;
 
     /**
      * Creates the journal service backed by session, participant, and evidence repositories.
@@ -34,10 +37,12 @@ public class JournalService {
     public JournalService(
             final GameSessionRepository gameSessionRepository,
             final SessionParticipantsRepository participantsRepository,
-            final EvidenceRepository evidenceRepository) {
+            final EvidenceRepository evidenceRepository,
+            final MissionRunRepository missionRuns) {
         this.gameSessionRepository = gameSessionRepository;
         this.participantsRepository = participantsRepository;
         this.evidenceRepository = evidenceRepository;
+        this.missionRuns = missionRuns;
     }
 
     /**
@@ -52,7 +57,18 @@ public class JournalService {
             final String joinCode, final String username, final String query) {
         final GameSession session = findSession(joinCode);
         requireActiveParticipantOrCreator(session, username);
-        return evidenceRepository.findBySessionId(session.id()).stream()
+        return evidenceRepository.findByMissionRunId(activeRun(session).id()).stream()
+                .filter(entry -> entry.matches(query))
+                .toList();
+    }
+
+    /** Reads one run's journal after validating that it belongs to the authorized team. */
+    public List<EvidenceEntry> viewJournal(
+            final UUID sessionId, final UUID missionRunId, final String username, final String query) {
+        final GameSession session = findSession(sessionId);
+        requireActiveParticipantOrCreator(session, username);
+        final MissionRun run = requireOwnedRun(session, missionRunId);
+        return evidenceRepository.findByMissionRunId(run.id()).stream()
                 .filter(entry -> entry.matches(query))
                 .toList();
     }
@@ -71,6 +87,31 @@ public class JournalService {
             final AddEvidenceCommand command) {
         final GameSession session = findSession(joinCode);
         requireActiveParticipantOrCreator(session, username);
+        final MissionRun run = activeRun(session);
+        return addEvidence(session, run, username, command);
+    }
+
+    /** Adds evidence to a specific active run after validating its team and participant. */
+    public EvidenceEntry addEvidence(
+            final UUID sessionId,
+            final UUID missionRunId,
+            final String username,
+            final AddEvidenceCommand command) {
+        final GameSession session = findSession(sessionId);
+        requireActiveParticipantOrCreator(session, username);
+        final MissionRun run = requireOwnedRun(session, missionRunId);
+        final boolean isActiveRun = missionRuns.findActiveBySessionId(session.id())
+                .filter(active -> active.id().equals(run.id()))
+                .isPresent();
+        if (!isActiveRun) {
+            throw new InactiveSessionException("Cannot modify a completed mission run.");
+        }
+        return addEvidence(session, run, username, command);
+    }
+
+    private EvidenceEntry addEvidence(
+            final GameSession session, final MissionRun run, final String username,
+            final AddEvidenceCommand command) {
 
         if (command == null || command.evidenceId() == null || command.evidenceId().isBlank()) {
             throw new InvalidEvidenceException("Το αναγνωριστικό στοιχείου είναι υποχρεωτικό.");
@@ -81,7 +122,7 @@ public class JournalService {
                 .orElseThrow(() -> new InvalidEvidenceException(
                         "Το στοιχείο δεν είναι επιλέξιμο για προσθήκη στο ημερολόγιο."));
 
-        final boolean alreadyExists = evidenceRepository.findBySessionId(session.id()).stream()
+        final boolean alreadyExists = evidenceRepository.findByMissionRunId(run.id()).stream()
                 .anyMatch(existing -> definition.evidenceId().equals(existing.evidenceId()));
         if (alreadyExists) {
             throw new DuplicateEvidenceException(
@@ -106,6 +147,7 @@ public class JournalService {
         final EvidenceEntry entry = new EvidenceEntry(
                 UUID.randomUUID(),
                 session.id(),
+                run.id(),
                 definition.evidenceId(),
                 resolvedTitle,
                 fullDescription,
@@ -119,6 +161,25 @@ public class JournalService {
                     "Το στοιχείο έχει ήδη προστεθεί στο κοινό ημερολόγιο της συνεδρίας.",
                     exception);
         }
+    }
+
+    private GameSession findSession(final UUID sessionId) {
+        return gameSessionRepository.findById(sessionId)
+                .orElseThrow(() -> new SessionNotFoundException("Game session not found."));
+    }
+
+    private MissionRun requireOwnedRun(final GameSession session, final UUID missionRunId) {
+        if (missionRunId == null) {
+            throw new SessionNotFoundException("Mission run not found.");
+        }
+        return missionRuns.findById(missionRunId)
+                .filter(run -> run.sessionId().equals(session.id()))
+                .orElseThrow(() -> new SessionNotFoundException("Mission run not found."));
+    }
+
+    private MissionRun activeRun(final GameSession session) {
+        return missionRuns.findActiveBySessionId(session.id())
+                .orElseGet(() -> missionRuns.save(MissionRun.first(session.id(), session.id(), Instant.now())));
     }
 
     private GameSession findSession(final String joinCode) {

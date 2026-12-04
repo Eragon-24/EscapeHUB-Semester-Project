@@ -7,4 +7,5 @@ import java.util.UUID;
 public interface EvidenceRepository {
     EvidenceEntry save(EvidenceEntry entry);
     List<EvidenceEntry> findBySessionId(UUID sessionId);
+    List<EvidenceEntry> findByMissionRunId(UUID missionRunId);
 }
