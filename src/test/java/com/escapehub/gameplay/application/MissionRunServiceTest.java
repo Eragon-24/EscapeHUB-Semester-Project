@@ -18,6 +18,8 @@ import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
+import com.escapehub.evidence.domain.EvidenceEntry;
+import com.escapehub.evidence.infrastructure.InMemoryEvidenceRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -40,6 +42,7 @@ class MissionRunServiceTest {
     private InventoryService inventory;
     private MissionRunService runs;
     private GameSession session;
+    private InMemoryEvidenceRepository evidence;
 
     @BeforeEach
     void setUp() {
@@ -54,7 +57,8 @@ class MissionRunServiceTest {
                 "abandoned-laboratory", Map.of("lab-notebook", "Σημειωματάριο")));
         sharedState = new SharedStateService(sessions, participants, gameStates, List.of(), catalog);
         inventory = new InventoryService(sharedState, catalog, missionRuns, games);
-        runs = new MissionRunService(sessions, sharedState, missionRuns, clock);
+        evidence = new InMemoryEvidenceRepository();
+        runs = new MissionRunService(sessions, sharedState, missionRuns, clock, games, evidence);
         session = new CreateGameSessionService(sessions).createSession("alice");
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
     }
@@ -208,5 +212,40 @@ class MissionRunServiceTest {
         assertThrows(NoSuchElementException.class, () -> runs.startNewRun(UUID.randomUUID(), "alice"));
         assertThrows(AccessDeniedException.class, () -> runs.listRuns(session.id(), "mallory"));
         assertTrue(runs.listRuns(session.id(), "alice").isEmpty());
+    }
+
+    @Test
+    void saveAndResumePreserveRoomInventoryPuzzlesChoicesAndEvidence() {
+        final MissionRun run = missionRuns.findActiveBySessionId(session.id()).orElseGet(() -> {
+            sharedState.snapshot(session.id(), "alice");
+            return missionRuns.findActiveBySessionId(session.id()).orElseThrow();
+        });
+        final Game game = games.findByMissionRunId(run.id()).orElseThrow();
+        game.changeRoom("abandoned-laboratory");
+        game.collectItem(ItemType.LAB_KEY);
+        game.completePuzzle("chest");
+        game.putAttribute("choice.key", "east");
+        game.putAttribute("unlocked.puzzles.secret", "true");
+        game.unlockExit();
+        games.save(game);
+        evidence.save(new EvidenceEntry(
+                UUID.randomUUID(), session.id(), "note",
+                "Laboratory note", "A hidden message", clock.instant()));
+
+        final var saved = runs.saveRun(session.id(), "alice");
+        final var restoredRepository = new InMemoryGameRepository();
+        restoredRepository.save(Game.restore(saved.gameState()));
+        final var resumed = runs.resumeRun(session.id(), "alice");
+
+        assertEquals(saved.gameState().missionRunId(), resumed.gameState().missionRunId());
+        assertEquals(saved.gameState().currentRoomId(), resumed.gameState().currentRoomId());
+        assertTrue(resumed.gameState().collectedItems().contains(ItemType.LAB_KEY));
+        assertTrue(resumed.gameState().completedPuzzleIds().contains("chest"));
+        assertEquals("east", resumed.gameState().attributes().get("choice.key"));
+        assertEquals("true", resumed.gameState().attributes().get("unlocked.puzzles.secret"));
+        assertTrue(resumed.gameState().exitUnlocked());
+        assertEquals(1, resumed.evidence().size());
+        assertEquals("NOTE", resumed.evidence().get(0).evidenceId());
+        assertTrue(restoredRepository.findByMissionRunId(run.id()).isPresent());
     }
 }
