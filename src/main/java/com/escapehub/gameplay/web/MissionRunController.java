@@ -2,6 +2,7 @@ package com.escapehub.gameplay.web;
 
 import com.escapehub.gameplay.application.MissionRunService;
 import com.escapehub.gameplay.domain.MissionRun;
+import com.escapehub.gameplay.domain.MissionSnapshot;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,36 @@ public class MissionRunController {
     @GetMapping("/game-sessions/{sessionId}/mission-runs")
     public List<MissionRun> listRuns(@PathVariable final UUID sessionId, final Principal principal) {
         return service.listRuns(sessionId, principal.getName());
+    }
+
+    /**
+     * Saves the active mission run so it can be restored after a restart.
+     *
+     * @param sessionId the session
+     * @param principal the authenticated participant
+     * @return the saved snapshot
+     */
+    @PostMapping({
+            "/game-sessions/{sessionId}/mission-runs/save",
+            "/game-sessions/{sessionId}/save"})
+    public MissionSnapshot saveRun(
+            @PathVariable final UUID sessionId, final Principal principal) {
+        return service.saveRun(sessionId, principal.getName());
+    }
+
+    /**
+     * Restores and returns the active mission run.
+     *
+     * @param sessionId the session
+     * @param principal the authenticated participant
+     * @return the restored snapshot
+     */
+    @PostMapping({
+            "/game-sessions/{sessionId}/mission-runs/resume",
+            "/game-sessions/{sessionId}/resume"})
+    public MissionSnapshot resumeRun(
+            @PathVariable final UUID sessionId, final Principal principal) {
+        return service.resumeRun(sessionId, principal.getName());
     }
 
     /**

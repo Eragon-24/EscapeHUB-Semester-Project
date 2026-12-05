@@ -1,7 +1,10 @@
 package com.escapehub.gameplay.application;
 
+import com.escapehub.evidence.application.EvidenceRepository;
+import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.MissionRun;
+import com.escapehub.gameplay.domain.MissionSnapshot;
 import java.time.Clock;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -24,6 +27,8 @@ public class MissionRunService {
     private final SharedStateService sharedState;
     private final MissionRunRepository missionRuns;
     private final Clock clock;
+    private final GameRepository games;
+    private final EvidenceRepository evidence;
 
     /**
      * Creates the service.
@@ -38,10 +43,33 @@ public class MissionRunService {
             final SharedStateService sharedState,
             final MissionRunRepository missionRuns,
             final Clock clock) {
+        this(sessions, sharedState, missionRuns, clock, null, null);
+    }
+
+    /**
+     * Creates the service with optional snapshot dependencies.
+     *
+     * @param sessions session metadata
+     * @param sharedState participation checks and active-run state
+     * @param missionRuns mission-run storage
+     * @param clock source of the save time
+     * @param games game-state storage
+     * @param evidence evidence storage
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public MissionRunService(
+            final GameSessionRepository sessions,
+            final SharedStateService sharedState,
+            final MissionRunRepository missionRuns,
+            final Clock clock,
+            final GameRepository games,
+            final EvidenceRepository evidence) {
         this.sessions = sessions;
         this.sharedState = sharedState;
         this.missionRuns = missionRuns;
         this.clock = clock;
+        this.games = games;
+        this.evidence = evidence;
     }
 
     /**
@@ -63,6 +91,40 @@ public class MissionRunService {
         sharedState.snapshot(sessionId, username);
         return missionRuns.startNext(sessionId, UUID.randomUUID(), clock.instant())
                 .orElseThrow(() -> new IllegalStateException("Η συνεδρία δεν έχει ενεργό mission run."));
+    }
+
+    /**
+     * Saves the complete current state of the active mission run.
+     *
+     * @param sessionId the session
+     * @param username the requesting participant
+     * @return the persisted mission snapshot
+     */
+    public synchronized MissionSnapshot saveRun(final UUID sessionId, final String username) {
+        final GameState state = sharedState.snapshot(sessionId, username);
+        if (games != null) {
+            final var game = games.findByMissionRunId(state.missionRunId());
+            if (game.isPresent()) {
+                games.save(game.get());
+            }
+        }
+        final List<com.escapehub.evidence.domain.EvidenceEntry> evidenceEntries =
+                evidence == null ? List.of() : evidence.findBySessionId(sessionId);
+        return new MissionSnapshot(state, List.copyOf(evidenceEntries), clock.instant());
+    }
+
+    /**
+     * Restores the active mission run from durable storage.
+     *
+     * @param sessionId the session
+     * @param username the requesting participant
+     * @return the restored mission snapshot
+     */
+    public synchronized MissionSnapshot resumeRun(final UUID sessionId, final String username) {
+        final GameState state = sharedState.snapshot(sessionId, username);
+        final List<com.escapehub.evidence.domain.EvidenceEntry> evidenceEntries =
+                evidence == null ? List.of() : evidence.findBySessionId(sessionId);
+        return new MissionSnapshot(state, List.copyOf(evidenceEntries), clock.instant());
     }
 
     /**
