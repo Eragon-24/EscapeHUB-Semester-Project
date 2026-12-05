@@ -245,7 +245,7 @@ class MissionRunServiceTest {
         assertEquals("true", resumed.gameState().attributes().get("unlocked.puzzles.secret"));
         assertTrue(resumed.gameState().exitUnlocked());
         assertEquals(1, resumed.evidence().size());
-        assertEquals("note", resumed.evidence().get(0).evidenceId());
+        assertEquals("NOTE", resumed.evidence().get(0).evidenceId());
         assertTrue(restoredRepository.findByMissionRunId(run.id()).isPresent());
     }
 }
