@@ -1,6 +1,7 @@
 package com.escapehub.evidence.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.escapehub.evidence.application.AddEvidenceCommand;
@@ -10,8 +11,10 @@ import com.escapehub.evidence.infrastructure.InMemoryEvidenceRepository;
 import com.escapehub.gameplay.application.CreateGameSessionService;
 import com.escapehub.gameplay.application.JoinGameSessionService;
 import com.escapehub.gameplay.domain.GameSession;
+import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
+import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import java.time.Instant;
 import java.util.List;
@@ -25,6 +28,7 @@ class JournalServiceTest {
     private JoinGameSessionService joinService;
     private InMemoryEvidenceRepository evidence;
     private InMemorySessionParticipantsRepository participantsRepository;
+    private InMemoryMissionRunRepository missionRuns;
     private JournalService journal;
 
     @BeforeEach
@@ -34,7 +38,8 @@ class JournalServiceTest {
         createService = new CreateGameSessionService(sessions);
         joinService = new JoinGameSessionService(sessions, participantsRepository);
         evidence = new InMemoryEvidenceRepository();
-        journal = new JournalService(sessions, participantsRepository, evidence);
+        missionRuns = new InMemoryMissionRunRepository();
+        journal = new JournalService(sessions, participantsRepository, evidence, missionRuns);
     }
 
     private void add(final GameSession session, final String title, final String description) {
@@ -174,5 +179,36 @@ class JournalServiceTest {
                         new AddEvidenceCommand(
                                 "LAB_NOTEBOOK", "Διαφορετικός τίτλος", null, null)));
         assertEquals(1, journal.viewJournal(session.joinCode(), "bob", null).size());
+    }
+
+    @Test
+    void evidenceIsIsolatedBetweenTeamsAndMissionRunsAndForeignRunsAreDenied() {
+        final GameSession teamOne = createService.createSession("alice");
+        final GameSession teamTwo = createService.createSession("carol");
+        joinService.joinSession(teamOne.joinCode(), "bob");
+        joinService.joinSession(teamTwo.joinCode(), "dave");
+
+        final EvidenceEntry firstRunEvidence = journal.addEvidence(
+                teamOne.joinCode(), "alice", new AddEvidenceCommand("LAB_NOTEBOOK", null, null, null));
+        final MissionRun firstRun = missionRuns.findActiveBySessionId(teamOne.id()).orElseThrow();
+        final MissionRun secondRun = missionRuns.startNext(
+                teamOne.id(), UUID.randomUUID(), Instant.now()).orElseThrow();
+        final EvidenceEntry secondRunEvidence = journal.addEvidence(
+                teamOne.joinCode(), "bob", new AddEvidenceCommand("LAB_NOTEBOOK", null, null, null));
+        journal.addEvidence(teamTwo.joinCode(), "carol",
+                new AddEvidenceCommand("LAB_NOTEBOOK", null, null, null));
+
+        assertNotEquals(firstRun.id(), secondRun.id());
+        assertEquals(firstRun.id(), firstRunEvidence.missionRunId());
+        assertEquals(secondRun.id(), secondRunEvidence.missionRunId());
+        assertEquals(List.of(firstRunEvidence), journal.viewJournal(
+                teamOne.id(), firstRun.id(), "alice", null));
+        assertEquals(List.of(secondRunEvidence), journal.viewJournal(
+                teamOne.id(), secondRun.id(), "bob", null));
+        assertEquals(List.of(secondRunEvidence), journal.viewJournal(teamOne.joinCode(), "bob", null));
+        assertThrows(SecurityException.class,
+                () -> journal.viewJournal(teamOne.id(), secondRun.id(), "dave", null));
+        assertThrows(SessionNotFoundException.class,
+                () -> journal.viewJournal(teamTwo.id(), secondRun.id(), "carol", null));
     }
 }

@@ -26,11 +26,11 @@ public class InMemoryEvidenceRepository implements EvidenceRepository {
         final List<EvidenceEntry> sessionEntries =
                 entriesBySession.computeIfAbsent(entry.sessionId(), id -> new ArrayList<>());
         if (entry.evidenceId() != null) {
-            final boolean duplicate = sessionEntries.stream()
+            final boolean duplicate = findByMissionRunId(entry.missionRunId()).stream()
                     .anyMatch(existing -> entry.evidenceId().equals(existing.evidenceId()));
             if (duplicate) {
                 throw new DataIntegrityViolationException(
-                        "Duplicate evidenceId for session: " + entry.evidenceId());
+                        "Duplicate evidenceId for mission run: " + entry.evidenceId());
             }
         }
         sessionEntries.add(entry);
@@ -40,6 +40,15 @@ public class InMemoryEvidenceRepository implements EvidenceRepository {
     @Override
     public synchronized List<EvidenceEntry> findBySessionId(final UUID sessionId) {
         return entriesBySession.getOrDefault(sessionId, List.of()).stream()
+                .sorted(Comparator.comparing(EvidenceEntry::discoveredAt))
+                .toList();
+    }
+
+    @Override
+    public synchronized List<EvidenceEntry> findByMissionRunId(final UUID missionRunId) {
+        return entriesBySession.values().stream()
+                .flatMap(List::stream)
+                .filter(entry -> entry.missionRunId().equals(missionRunId))
                 .sorted(Comparator.comparing(EvidenceEntry::discoveredAt))
                 .toList();
     }

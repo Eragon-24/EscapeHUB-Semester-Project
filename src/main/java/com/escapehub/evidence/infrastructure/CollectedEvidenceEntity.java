@@ -13,8 +13,8 @@ import java.util.UUID;
 @Table(
         name = "collected_evidence",
         uniqueConstraints = @UniqueConstraint(
-                name = "uq_collected_evidence_session_evidence_id",
-                columnNames = {"session_id", "evidence_id"}
+                name = "uq_collected_evidence_run_evidence_id",
+                columnNames = {"mission_run_id", "evidence_id"}
         )
 )
 public class CollectedEvidenceEntity {
@@ -24,6 +24,9 @@ public class CollectedEvidenceEntity {
 
     @Column(name = "session_id", nullable = false)
     private UUID sessionId;
+
+    @Column(name = "mission_run_id", nullable = false)
+    private UUID missionRunId;
 
     @Column(name = "evidence_id", length = 100)
     private String evidenceId;
@@ -43,6 +46,7 @@ public class CollectedEvidenceEntity {
     public CollectedEvidenceEntity(final EvidenceEntry entry) {
         this.id = entry.id();
         this.sessionId = entry.sessionId();
+        this.missionRunId = entry.missionRunId();
         this.evidenceId = entry.evidenceId();
         this.title = entry.title();
         this.description = entry.description();
@@ -50,6 +54,6 @@ public class CollectedEvidenceEntity {
     }
 
     public EvidenceEntry toDomain() {
-        return new EvidenceEntry(id, sessionId, evidenceId, title, description, discoveredAt);
+        return new EvidenceEntry(id, sessionId, missionRunId, evidenceId, title, description, discoveredAt);
     }
 }

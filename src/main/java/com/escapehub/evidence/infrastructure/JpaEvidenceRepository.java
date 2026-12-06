@@ -31,4 +31,11 @@ public class JpaEvidenceRepository implements EvidenceRepository {
                 .map(CollectedEvidenceEntity::toDomain)
                 .toList();
     }
+
+    @Override
+    public List<EvidenceEntry> findByMissionRunId(final UUID missionRunId) {
+        return repository.findByMissionRunIdOrderByDiscoveredAtAsc(missionRunId).stream()
+                .map(CollectedEvidenceEntity::toDomain)
+                .toList();
+    }
 }
