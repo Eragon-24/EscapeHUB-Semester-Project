@@ -8,6 +8,8 @@ import com.escapehub.gameplay.domain.ItemInteractionRule;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.domain.MissionStage;
+import com.escapehub.gameplay.domain.RouteDiscovery;
+import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.domain.StageProgression;
@@ -208,6 +210,54 @@ public class GameStateService {
             return ItemInteractionResult.accepted(
                     rule.interactionId(),
                     "Το αντικείμενο " + item.name() + " χρησιμοποιήθηκε και καταναλώθηκε.");
+        }
+    }
+
+    /**
+     * US-036: records a discovery of a branch route in the active mission run, if the run's progress allows it, and
+     * completes the final objective when its last required discovery is made. The check and the changes happen as one
+     * step, so a discovery is recorded exactly once. A locked or repeated attempt changes and publishes nothing.
+     *
+     * @param joinCode session join code
+     * @param username participant who explores
+     * @param routeMap routes of the mission
+     * @param discovery discovery to make, taken from the same route map
+     * @return what happened
+     */
+    public synchronized DiscoveryResult discover(
+            final String joinCode,
+            final String username,
+            final RouteMap routeMap,
+            final RouteDiscovery discovery) {
+        final Game game = requireGame(joinCode, username);
+        synchronized (game) {
+            final GameState before = game.snapshot();
+            final boolean objectiveDone = "true".equals(before.attributes().get(RouteMap.OBJECTIVE_KEY));
+            final Set<String> discovered = routeMap.discoveredIn(before.attributes());
+            if (discovered.contains(discovery.id())) {
+                return new DiscoveryResult(discovery.id(), DiscoveryResult.Status.ALREADY_DISCOVERED,
+                        discovery.finding(), objectiveDone);
+            }
+            if (!routeMap.isAvailable(discovery, discovered, before.completedPuzzleIds())) {
+                return new DiscoveryResult(discovery.id(), DiscoveryResult.Status.LOCKED,
+                        discovery.lockedHint(), objectiveDone);
+            }
+
+            final List<PendingUpdate> updates = new ArrayList<>();
+            final String key = RouteMap.DISCOVERY_KEY_PREFIX + discovery.id();
+            game.putAttribute(key, "true");
+            updates.add(new PendingUpdate(game.snapshot(), key, "true"));
+            final boolean completesObjective = !objectiveDone && routeMap
+                    .discoveredIn(game.snapshot().attributes())
+                    .containsAll(routeMap.objectiveDiscoveryIds());
+            if (completesObjective) {
+                game.putAttribute(RouteMap.OBJECTIVE_KEY, "true");
+                updates.add(new PendingUpdate(game.snapshot(), RouteMap.OBJECTIVE_KEY, "true"));
+            }
+            gameRepository.save(game);
+            updates.forEach(update -> publishUpdate(update.state(), username, update.key(), update.value()));
+            return new DiscoveryResult(discovery.id(), DiscoveryResult.Status.DISCOVERED,
+                    discovery.finding(), objectiveDone || completesObjective);
         }
     }
 

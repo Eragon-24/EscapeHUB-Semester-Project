@@ -90,6 +90,21 @@ To delete the local database volume as well (destructive):
 docker compose down -v
 ```
 
+## Branch routes (US-036)
+
+The laboratory mission has three routes. Every route can be started at any time; its second discovery needs progress made elsewhere, and the final objective needs the last discovery of all three.
+
+| Route | First discovery (always open) | Second discovery | Needs |
+|---|---|---|---|
+| `archive` | `archive-logbook` | `archive-drawer` | `archive-logbook`, `chemistry-residue` |
+| `chemistry` | `chemistry-residue` | `chemistry-formula` | `chemistry-residue`, `archive-logbook` |
+| `power` | `power-fuse-box` | `power-security-log` | `power-fuse-box`, solved `chest` puzzle |
+
+- Discoveries are stored in the game of the active mission run (`progress.routes.*` attributes), so a new run starts empty and earlier runs keep theirs. No new database migration is needed.
+- Only the server records them: the generic shared-state endpoint refuses `progress.*` keys, a locked discovery is answered with `409` and changes nothing, and non-participants get `403`.
+- The finding of a discovery is sent to the players only after it is made.
+- The final objective is a separate goal; it does not change how the exit unlocks (US-024).
+
 ## Initial endpoints
 
 - Landing page: `GET /`
@@ -98,6 +113,8 @@ docker compose down -v
 - Create game session: `POST /game-sessions`
 - Submit a puzzle answer: `POST /game-sessions/{sessionId}/puzzles/{puzzleId}/answer`
 - Subscribe to shared session updates: `GET /game-sessions/{sessionId}/events`
+- Branch routes of the active mission run (US-036): `GET /game-sessions/{sessionId}/routes`
+- Make a discovery on a route: `POST /game-sessions/{sessionId}/routes/{routeId}/discoveries/{discoveryId}`
 - Basic API check: `GET /api/v1/health`
 - Spring Boot health: `GET /actuator/health`
 
