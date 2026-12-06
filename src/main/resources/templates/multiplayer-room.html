@@ -130,6 +130,15 @@
                 <ul id="shared-inventory-list" aria-live="polite"></ul>
             </section>
 
+            <section class="room-card" id="routes-card"
+                     th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
+                     th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
+                <h2>Διαδρομές (US-036)</h2>
+                <p id="objective-status" class="muted-message" role="status" aria-live="polite"></p>
+                <p id="route-message" role="status" aria-live="polite"></p>
+                <div id="routes-list"></div>
+            </section>
+
             <section class="room-card" id="puzzle-card"
                      th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
                      th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
@@ -159,6 +168,7 @@
 
 <script th:src="@{/js/multiplayer-room.js}" defer></script>
 <script th:src="@{/js/game-state.js}" defer></script>
+<script th:src="@{/js/branch-routes.js}" defer></script>
 <script th:src="@{/js/shared-state.js}" defer></script>
 <script th:src="@{/js/puzzle-submit.js}" defer></script>
 <script th:src="@{/js/nearby-object-inspection.js}" defer></script>

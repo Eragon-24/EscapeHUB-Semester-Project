@@ -117,6 +117,21 @@ class MissionRunPostgresTest {
         assertTrue(reloadedSecond.snapshot().activeStageIds().isEmpty());
     }
 
+    /** US-036: route discoveries are stored with the run's game and survive a reload. */
+    @Test
+    void routeDiscoveriesAreStoredWithTheirRun() {
+        final MissionRun run = firstRun();
+        final Game game = new Game(sessionId, run.id());
+        game.putAttribute("progress.routes.archive-logbook", "true");
+        game.putAttribute("progress.objective.final", "true");
+        games.save(game);
+
+        final var attributes = games.findByMissionRunId(run.id()).orElseThrow().snapshot().attributes();
+
+        assertEquals("true", attributes.get("progress.routes.archive-logbook"));
+        assertEquals("true", attributes.get("progress.objective.final"));
+    }
+
     @Test
     void startingARunCompletesThePreviousOneAndKeepsASingleActiveRun() {
         firstRun();
