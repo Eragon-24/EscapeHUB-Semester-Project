@@ -6,17 +6,30 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.escapehub.evidence.application.EvidenceRepository;
+import com.escapehub.evidence.domain.EvidenceEntry;
+import com.escapehub.evidence.infrastructure.JpaEvidenceRepository;
+import com.escapehub.evidence.infrastructure.SpringDataCollectedEvidenceRepository;
+import com.escapehub.gameplay.application.GameSessionRepository;
 import com.escapehub.gameplay.application.GameRepository;
 import com.escapehub.gameplay.application.MissionRunRepository;
+import com.escapehub.gameplay.application.MissionRunService;
+import com.escapehub.gameplay.application.SharedStateService;
 import com.escapehub.gameplay.domain.Game;
+import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.MissionRun;
+import com.escapehub.gameplay.domain.MissionSnapshot;
 import com.escapehub.gameplay.domain.MissionRunStatus;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +38,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
@@ -44,6 +58,15 @@ class MissionRunPostgresTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private EvidenceRepository evidence;
+
+    @Autowired
+    private SpringDataCollectedEvidenceRepository evidenceRows;
 
     private final String suffix = UUID.randomUUID().toString().substring(0, 6);
     private UUID sessionId;
@@ -167,5 +190,64 @@ class MissionRunPostgresTest {
         assertEquals(0, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM game_state WHERE mission_run_id IN (?, ?)", Integer.class,
                 first.id(), second.id()));
+    }
+
+    @Test
+    void aNewServiceRestoresThePersistedRunAndEvidenceAfterRestart() {
+        final MissionRun run = firstRun();
+        final Game game = new Game(sessionId, run.id());
+        game.changeRoom("archive-room");
+        game.putAttribute("inventory.lab-notebook", "true");
+        game.putAttribute("choice.archive-route", "east");
+        game.putAttribute("unlocked.routes.secret-archive", "true");
+        game.collectItem(ItemType.LAB_KEY);
+        game.completePuzzle("archive-lock");
+        game.activateStage("archive");
+        game.unlockExit();
+        games.save(game);
+        evidence.save(new EvidenceEntry(
+                UUID.randomUUID(),
+                sessionId,
+                run.id(),
+                "archive-note",
+                "Archive note",
+                "The route is open",
+                Instant.now()));
+
+        final SharedStateService savingState = mock(SharedStateService.class);
+        final GameState savedGameState = game.snapshot();
+        when(savingState.snapshot(sessionId, "alice")).thenReturn(savedGameState);
+        final MissionRunService savingService = new MissionRunService(
+                mock(GameSessionRepository.class),
+                savingState,
+                missionRuns,
+                java.time.Clock.systemUTC(),
+                games,
+                evidence);
+        final MissionSnapshot saved = savingService.saveRun(sessionId, "alice");
+
+        final MissionRunRepository restartedRuns = new PostgresMissionRunRepository(jdbc, transactionManager);
+        final GameRepository restartedGames = new PostgresGameRepository(jdbc, transactionManager);
+        final EvidenceRepository restartedEvidence = new JpaEvidenceRepository(evidenceRows);
+        final MissionRunService restartedService = new MissionRunService(
+                mock(GameSessionRepository.class),
+                mock(SharedStateService.class),
+                restartedRuns,
+                java.time.Clock.systemUTC(),
+                restartedGames,
+                restartedEvidence);
+
+        final MissionSnapshot restored = restartedService.resumeRun(sessionId, "alice");
+
+        assertEquals(saved.missionRun(), restored.missionRun());
+        assertEquals(saved.gameState(), restored.gameState());
+        assertEquals("archive-room", restored.gameState().currentRoomId());
+        assertTrue(restored.gameState().collectedItems().contains(ItemType.LAB_KEY));
+        assertTrue(restored.gameState().completedPuzzleIds().contains("archive-lock"));
+        assertTrue(restored.gameState().activeStageIds().contains("archive"));
+        assertEquals("east", restored.gameState().attributes().get("choice.archive-route"));
+        assertEquals("true", restored.gameState().attributes().get("unlocked.routes.secret-archive"));
+        assertEquals(1, restored.evidence().size());
+        assertEquals(saved.evidence(), restored.evidence());
     }
 }
