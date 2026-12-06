@@ -205,6 +205,7 @@ class JournalServiceTest {
                 teamOne.id(), firstRun.id(), "alice", null));
         assertEquals(List.of(secondRunEvidence), journal.viewJournal(
                 teamOne.id(), secondRun.id(), "bob", null));
+        assertEquals(List.of(secondRunEvidence), journal.viewJournal(teamOne.joinCode(), "bob", null));
         assertThrows(SecurityException.class,
                 () -> journal.viewJournal(teamOne.id(), secondRun.id(), "dave", null));
         assertThrows(SessionNotFoundException.class,

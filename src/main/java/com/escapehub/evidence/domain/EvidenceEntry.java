@@ -50,7 +50,10 @@ public record EvidenceEntry(
         }
     }
 
-    /** Backward-compatible constructor for entries created before run scoped journals. */
+    /**
+     * Backward-compatible constructor for pre-US-040 entries assigned to the migrated first run.
+     * New entries must use the constructor that supplies the owning {@code missionRunId}.
+     */
     public EvidenceEntry(
             final UUID id, final UUID sessionId, final String evidenceId,
             final String title, final String description, final Instant discoveredAt) {

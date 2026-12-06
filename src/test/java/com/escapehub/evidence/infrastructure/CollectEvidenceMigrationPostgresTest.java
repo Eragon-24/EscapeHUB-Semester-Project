@@ -67,6 +67,42 @@ class CollectedEvidenceMigrationPostgresTest {
     }
 
     @Test
+    void postgresEvidenceQueriesRemainRunScopedAndKeepSessionHistory() {
+        final String suffix = UUID.randomUUID().toString().substring(0, 6).replace("-", "a");
+        final UUID sessionId = createSession(suffix);
+        final UUID secondRunId = UUID.randomUUID();
+        try {
+            jdbc.update("UPDATE mission_run SET status = 'COMPLETED', ended_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    sessionId);
+            jdbc.update("INSERT INTO mission_run (id, session_id, run_number, status, started_at) "
+                            + "VALUES (?, ?, 2, 'ACTIVE', CURRENT_TIMESTAMP)",
+                    secondRunId, sessionId);
+
+            final Instant now = Instant.parse("2026-11-26T10:00:00Z");
+            final EvidenceEntry firstRun = new EvidenceEntry(
+                    UUID.randomUUID(), sessionId, sessionId, "LAB_NOTEBOOK", "First run", "First clue", now);
+            final EvidenceEntry secondRun = new EvidenceEntry(
+                    UUID.randomUUID(), sessionId, secondRunId, "LAB_NOTEBOOK", "Second run", "Second clue",
+                    now.plusSeconds(1));
+            repository.save(firstRun);
+            repository.save(secondRun);
+
+            assertEquals(List.of(firstRun.id()), repository.findByMissionRunId(sessionId).stream()
+                    .map(EvidenceEntry::id)
+                    .toList());
+            assertEquals(List.of(secondRun.id()), repository.findByMissionRunId(secondRunId).stream()
+                    .map(EvidenceEntry::id)
+                    .toList());
+            assertEquals(List.of(firstRun.id(), secondRun.id()), repository.findBySessionId(sessionId).stream()
+                    .map(EvidenceEntry::id)
+                    .toList());
+        } finally {
+            jdbc.update("DELETE FROM game_session WHERE id = ?", sessionId);
+            jdbc.update("DELETE FROM user_account WHERE username = ?", "mig_" + suffix);
+        }
+    }
+
+    @Test
     void evidenceForUnknownSessionIsRejectedByForeignKey() {
         final EvidenceEntry orphan = new EvidenceEntry(
                 UUID.randomUUID(), UUID.randomUUID(), "Orphan", "no session", Instant.now());
