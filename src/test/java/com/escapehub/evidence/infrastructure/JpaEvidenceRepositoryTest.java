@@ -2,6 +2,7 @@ package com.escapehub.evidence.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.escapehub.evidence.application.EvidenceRepository;
 import com.escapehub.evidence.domain.EvidenceEntry;
@@ -11,9 +12,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.dao.DataIntegrityViolationException;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.springframework.test.context.ActiveProfiles;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:evidence_jpa;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
@@ -55,9 +55,30 @@ class JpaEvidenceRepositoryTest {
         assertEquals(1, repository.findBySessionId(other).size());
         assertEquals(0, repository.findBySessionId(UUID.randomUUID()).size());
     }
+
     @Test
-    void persistsEvidenceIdAndEnforcesUniqueSessionEvidenceIdConstraint() {
+    void keepsSessionJournalCompatibleWhileScopingEntriesToTheirMissionRun() {
         final UUID sessionId = UUID.randomUUID();
+        final UUID firstRunId = UUID.randomUUID();
+        final UUID secondRunId = UUID.randomUUID();
+        final Instant now = Instant.parse("2026-11-26T10:00:00Z");
+        final EvidenceEntry firstRun = new EvidenceEntry(
+                UUID.randomUUID(), sessionId, firstRunId, "LAB_NOTEBOOK", "First run", "First", now);
+        final EvidenceEntry secondRun = new EvidenceEntry(
+                UUID.randomUUID(), sessionId, secondRunId, "LAB_NOTEBOOK", "Second run", "Second", now.plusSeconds(1));
+
+        repository.save(firstRun);
+        repository.save(secondRun);
+
+        assertEquals(List.of(firstRun), repository.findByMissionRunId(firstRunId));
+        assertEquals(List.of(secondRun), repository.findByMissionRunId(secondRunId));
+        assertEquals(List.of(firstRun, secondRun), repository.findBySessionId(sessionId));
+    }
+
+    @Test
+    void persistsEvidenceIdAndEnforcesUniquenessWithinMissionRun() {
+        final UUID sessionId = UUID.randomUUID();
+        final UUID nextRunId = UUID.randomUUID();
         final EvidenceEntry first = new EvidenceEntry(
                 UUID.randomUUID(),
                 sessionId,
@@ -82,5 +103,21 @@ class JpaEvidenceRepositoryTest {
                 Instant.now()
         );
         assertThrows(DataIntegrityViolationException.class, () -> repository.save(duplicate));
+
+        final EvidenceEntry sameClueInNextRun = new EvidenceEntry(
+                UUID.randomUUID(),
+                sessionId,
+                nextRunId,
+                "LAB_NOTEBOOK",
+                "Next run title",
+                "Next run description",
+                Instant.now()
+        );
+        final EvidenceEntry savedInNextRun = repository.save(sameClueInNextRun);
+        assertEquals("LAB_NOTEBOOK", savedInNextRun.evidenceId());
+        assertEquals(nextRunId, savedInNextRun.missionRunId());
+        assertEquals(List.of(savedInNextRun.id()), repository.findByMissionRunId(nextRunId).stream()
+                .map(EvidenceEntry::id)
+                .toList());
     }
 }

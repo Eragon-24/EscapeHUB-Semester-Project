@@ -11,6 +11,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -99,6 +100,31 @@ public class JournalController {
         }
     }
 
+    /** Returns evidence for one specific mission run after backend team membership checks. */
+    @GetMapping("/game-sessions/{sessionId}/mission-runs/{missionRunId}/journal")
+    @ResponseBody
+    public ResponseEntity<?> getRunJournal(
+            @PathVariable final UUID sessionId,
+            @PathVariable final UUID missionRunId,
+            @RequestParam(name = "q", required = false) final String query,
+            final Principal principal) {
+        if (!isAuthenticated(principal)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        try {
+            return ResponseEntity.ok(journalService.viewJournal(
+                    sessionId, missionRunId, principal.getName(), query));
+        } catch (final SecurityException exception) {
+            return error(HttpStatus.FORBIDDEN, exception.getMessage());
+        } catch (final InactiveSessionException exception) {
+            return error(HttpStatus.CONFLICT, exception.getMessage());
+        } catch (final SessionNotFoundException exception) {
+            return error(HttpStatus.NOT_FOUND, exception.getMessage());
+        } catch (final InvalidEvidenceException exception) {
+            return error(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
     /**
      * US-020: Adds an eligible discovered clue to the current session's shared journal.
      *
@@ -130,6 +156,39 @@ public class JournalController {
                             request.source()
                     )
             );
+            return ResponseEntity.status(HttpStatus.CREATED).body(created);
+        } catch (final SecurityException exception) {
+            return error(HttpStatus.FORBIDDEN, exception.getMessage());
+        } catch (final DuplicateEvidenceException | InactiveSessionException exception) {
+            return error(HttpStatus.CONFLICT, exception.getMessage());
+        } catch (final SessionNotFoundException exception) {
+            return error(HttpStatus.NOT_FOUND, exception.getMessage());
+        } catch (final InvalidEvidenceException exception) {
+            return error(HttpStatus.BAD_REQUEST, exception.getMessage());
+        }
+    }
+
+    /** Adds evidence to a specific active run; run ownership is verified by the service. */
+    @PostMapping("/game-sessions/{sessionId}/mission-runs/{missionRunId}/journal")
+    @ResponseBody
+    public ResponseEntity<?> addRunEvidence(
+            @PathVariable final UUID sessionId,
+            @PathVariable final UUID missionRunId,
+            @RequestBody(required = false) final AddEvidenceRequest request,
+            final Principal principal) {
+        if (!isAuthenticated(principal)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (request == null || request.evidenceId() == null || request.evidenceId().isBlank()) {
+            return error(HttpStatus.BAD_REQUEST, "Evidence id is required.");
+        }
+        try {
+            final EvidenceEntry created = journalService.addEvidence(
+                    sessionId,
+                    missionRunId,
+                    principal.getName(),
+                    new AddEvidenceCommand(request.evidenceId(), request.title(),
+                            request.description(), request.source()));
             return ResponseEntity.status(HttpStatus.CREATED).body(created);
         } catch (final SecurityException exception) {
             return error(HttpStatus.FORBIDDEN, exception.getMessage());
