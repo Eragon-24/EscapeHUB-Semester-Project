@@ -1,3 +1,4 @@
+
 spring:
   application:
     name: escapehub
@@ -58,6 +59,36 @@ escapehub:
           publication-date-property-id: P577
           open-library-id-property-id: P648
           prompt-template: 'Cross-referenced archive record: "{wikidataTitle}" (Open Library {openLibraryWorkId}: "{openLibraryTitle}"). Enter the verified publication year.'
+
+  missions:
+    definitions:
+      - id: laboratory
+        name: Abandoned Laboratory
+        initial-room-id: abandoned-laboratory
+        rooms:
+          - id: abandoned-laboratory
+            name: Abandoned Laboratory
+            description: Explore the abandoned laboratory and uncover its secrets.
+            items:
+              lab-notebook: Laboratory notebook
+            puzzle-ids:
+              - chest
+              - control-panel
+              - element-record
+              - archive-record
+        stages:
+          - id: exit
+            required-puzzle-ids:
+              - chest
+            required-items:
+              - LAB_KEY
+            unlocks-exit: true
+          - id: lab-power
+            required-puzzle-ids:
+              - control-panel
+            required-items: []
+            unlocks-exit: false
+
   puzzles:
     dynamic:
       - id: element-record
@@ -66,6 +97,7 @@ escapehub:
       - id: archive-record
         title: Correlated archive lock
         prompt: Cross-reference the archive records and enter the verified publication year.
+
   game-items:
     rooms:
       abandoned-laboratory:
