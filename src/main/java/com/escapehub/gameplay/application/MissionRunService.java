@@ -13,6 +13,7 @@ import java.util.NoSuchElementException;
 import java.util.UUID;
 
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -34,6 +35,22 @@ public class MissionRunService {
     private final EvidenceRepository evidence;
 
     /**
+     * Creates the service for callers that only use mission-run lifecycle operations.
+     *
+     * @param sessions session metadata
+     * @param sharedState participant checks and active-run state
+     * @param missionRuns mission-run storage
+     * @param clock source of the current time
+     */
+    public MissionRunService(
+            final GameSessionRepository sessions,
+            final SharedStateService sharedState,
+            final MissionRunRepository missionRuns,
+            final Clock clock) {
+        this(sessions, sharedState, missionRuns, clock, null, null);
+    }
+
+    /**
      * Creates the service.
      *
      * @param sessions    session metadata
@@ -43,6 +60,7 @@ public class MissionRunService {
      * @param games       game-state storage
      * @param evidence    evidence storage
      */
+    @Autowired
     public MissionRunService(
             final GameSessionRepository sessions,
             final SharedStateService sharedState,
@@ -89,6 +107,7 @@ public class MissionRunService {
      * @return the persisted mission snapshot
      */
     public synchronized MissionSnapshot saveRun(final UUID sessionId, final String username) {
+        requireSnapshotRepositories();
         final GameState state = sharedState.snapshot(sessionId, username);
         final MissionRun run = missionRuns.findActiveBySessionId(sessionId)
                 .filter(active -> active.id().equals(state.missionRunId()))
@@ -110,6 +129,7 @@ public class MissionRunService {
      * @return the restored mission snapshot
      */
     public synchronized MissionSnapshot resumeRun(final UUID sessionId, final String username) {
+        requireSnapshotRepositories();
         sharedState.requireParticipant(sessionId, username);
         final MissionRun run = missionRuns.findActiveBySessionId(sessionId)
                 .orElseThrow(() -> new IllegalStateException(
@@ -119,6 +139,13 @@ public class MissionRunService {
                         "Δεν βρέθηκε αποθηκευμένη κατάσταση αποστολής."));
         return new MissionSnapshot(
                 run, game.snapshot(), evidence.findByMissionRunId(run.id()), clock.instant());
+    }
+
+    private void requireSnapshotRepositories() {
+        if (games == null || evidence == null) {
+            throw new IllegalStateException(
+                    "Mission save/resume requires game and evidence repositories.");
+        }
     }
 
     /**
