@@ -52,4 +52,10 @@ public interface MissionRunRepository {
      * @return the new active run, or empty when the session has no active run
      */
     Optional<MissionRun> startNext(UUID sessionId, UUID nextRunId, Instant now);
+
+    Optional<MissionRun> startNext(
+            UUID sessionId,
+            UUID nextRunId,
+            String missionId,
+            Instant now);
 }

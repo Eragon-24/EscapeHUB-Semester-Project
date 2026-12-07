@@ -1,3 +1,4 @@
+
 package com.escapehub.gameplay.application;
 
 import com.escapehub.gameplay.domain.Game;
@@ -15,6 +16,8 @@ import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.domain.StageProgression;
+import com.escapehub.mission.application.MissionCatalog;
+import com.escapehub.mission.domain.MissionDefinition;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,6 +27,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -41,10 +45,19 @@ public class GameStateService {
     private final MissionRunRepository missionRuns;
     private final SessionUpdateChannel updateChannel;
     private final Clock clock;
-    private final StageProgression stageProgression;
+    private final StageProgression defaultStageProgression;
+    private final MissionCatalog missionCatalog;
 
     /**
-     * Creates the service with the stages of the laboratory mission.
+     * Creates the service with configuration-based mission loading.
+     *
+     * @param gameSessionRepository session storage
+     * @param participantsRepository participant storage
+     * @param gameRepository game storage
+     * @param missionRuns mission run storage
+     * @param updateChannel shared update channel
+     * @param clock source of the current time
+     * @param missionCatalog configured mission definitions
      */
     @Autowired
     public GameStateService(
@@ -53,13 +66,50 @@ public class GameStateService {
             final GameRepository gameRepository,
             final MissionRunRepository missionRuns,
             final SessionUpdateChannel updateChannel,
-            final Clock clock) {
-        this(gameSessionRepository, participantsRepository, gameRepository, missionRuns, updateChannel, clock,
-                StageProgression.laboratory());
+            final Clock clock,
+            final MissionCatalog missionCatalog) {
+        this(
+                gameSessionRepository,
+                participantsRepository,
+                gameRepository,
+                missionRuns,
+                updateChannel,
+                clock,
+                StageProgression.laboratory(),
+                missionCatalog);
     }
 
     /**
-     * Creates the service with the stages of a specific mission (US-026).
+     * Backward-compatible constructor using the laboratory mission progression.
+     */
+    public GameStateService(
+            final GameSessionRepository gameSessionRepository,
+            final SessionParticipantsRepository participantsRepository,
+            final GameRepository gameRepository,
+            final MissionRunRepository missionRuns,
+            final SessionUpdateChannel updateChannel,
+            final Clock clock) {
+        this(
+                gameSessionRepository,
+                participantsRepository,
+                gameRepository,
+                missionRuns,
+                updateChannel,
+                clock,
+                StageProgression.laboratory(),
+                null);
+    }
+
+    /**
+     * Creates the service with a specific stage progression (US-026).
+     *
+     * @param gameSessionRepository session storage
+     * @param participantsRepository participant storage
+     * @param gameRepository game storage
+     * @param missionRuns mission run storage
+     * @param updateChannel shared update channel
+     * @param clock source of the current time
+     * @param stageProgression fallback stage progression
      */
     public GameStateService(
             final GameSessionRepository gameSessionRepository,
@@ -69,21 +119,47 @@ public class GameStateService {
             final SessionUpdateChannel updateChannel,
             final Clock clock,
             final StageProgression stageProgression) {
+        this(
+                gameSessionRepository,
+                participantsRepository,
+                gameRepository,
+                missionRuns,
+                updateChannel,
+                clock,
+                stageProgression,
+                null);
+    }
+
+    private GameStateService(
+            final GameSessionRepository gameSessionRepository,
+            final SessionParticipantsRepository participantsRepository,
+            final GameRepository gameRepository,
+            final MissionRunRepository missionRuns,
+            final SessionUpdateChannel updateChannel,
+            final Clock clock,
+            final StageProgression stageProgression,
+            final MissionCatalog missionCatalog) {
         this.gameSessionRepository = gameSessionRepository;
         this.participantsRepository = participantsRepository;
         this.gameRepository = gameRepository;
         this.missionRuns = missionRuns;
         this.updateChannel = updateChannel;
         this.clock = clock;
-        this.stageProgression = stageProgression;
+        this.defaultStageProgression = stageProgression;
+        this.missionCatalog = missionCatalog;
     }
 
     public synchronized GameState enterGame(final String joinCode, final String username) {
         final GameSession session = findSession(joinCode);
         requireParticipant(session, username);
+
         final MissionRun run = activeRun(session.id());
+        final String initialRoomId = initialRoomIdFor(run);
+
         final Game game = gameRepository.findByMissionRunId(run.id())
-                .orElseGet(() -> gameRepository.save(new Game(session.id(), run.id())));
+                .orElseGet(() -> gameRepository.save(
+                        new Game(session.id(), run.id(), initialRoomId)));
+
         return game.snapshot();
     }
 
@@ -128,17 +204,15 @@ public class GameStateService {
     }
 
     /**
-     * US-022/US-024/US-026: records a puzzle that the server has already validated as solved, grants its reward
-     * items and activates the stages whose requirements are now met (unlocking the exit when the stage says so).
-     * This is the only way a stage is activated. The check and all changes happen as one step (all mutations go
-     * through the synchronized methods of this service), so of several simultaneous calls exactly one succeeds. The
-     * new progress is persisted first and then published to the session.
+     * US-022/US-024/US-026: records a puzzle that the server has already validated as solved,
+     * grants its reward items and activates the stages whose requirements are now met.
+     * This is the only way a stage is activated.
      *
      * @param joinCode session join code
      * @param username participant whose validated answer solved the puzzle
      * @param puzzleId the solved puzzle
      * @param rewards items the team receives for solving it
-     * @return the new game state, or empty if the puzzle was already completed (nothing changed or was published)
+     * @return the new game state, or empty if the puzzle was already completed
      */
     public synchronized Optional<GameState> completePuzzle(
             final String joinCode,
@@ -151,27 +225,34 @@ public class GameStateService {
             if (!game.completePuzzle(puzzleId)) {
                 return Optional.empty();
             }
+
             final List<PendingUpdate> updates = new ArrayList<>();
             updates.add(new PendingUpdate(game.snapshot(), "progress.puzzles." + puzzleId, "true"));
+
             for (final ItemType item : rewards) {
                 if (game.collectItem(item)) {
-                    updates.add(new PendingUpdate(game.snapshot(), "progress.items." + item.name(), "true"));
+                    updates.add(new PendingUpdate(
+                            game.snapshot(), "progress.items." + item.name(), "true"));
                 }
             }
+
             activateReadyStages(game, updates);
             gameRepository.save(game);
-            updates.forEach(update -> publishUpdate(update.state(), username, update.key(), update.value()));
+            updates.forEach(update ->
+                    publishUpdate(update.state(), username, update.key(), update.value()));
+
             return Optional.of(game.snapshot());
         }
     }
+
     /**
      * US-029: atomically verifies that the team holds the required item, consumes the item,
      * applies the interaction effects to the shared game state, persists, and publishes updates.
      *
      * @param joinCode session join code
      * @param username authenticated participant performing the interaction
-     * @param rule     validated interaction rule
-     * @param item     item selected by the participant
+     * @param rule validated interaction rule
+     * @param item item selected by the participant
      * @return outcome of the item interaction attempt
      */
     public synchronized ItemInteractionResult useItemInInteraction(
@@ -183,12 +264,15 @@ public class GameStateService {
         synchronized (game) {
             requireInProgress(game);
             final String interactionKey = "interactions." + rule.interactionId();
+
             if ("COMPLETED".equals(game.snapshot().attributes().get(interactionKey))) {
                 return ItemInteractionResult.alreadyCompleted(rule.interactionId());
             }
+
             if (!game.hasItem(item)) {
                 return ItemInteractionResult.missingItem(rule.interactionId(), item);
             }
+
             if (rule.requiredItem() != item) {
                 return ItemInteractionResult.incompatibleItem(rule.interactionId(), item);
             }
@@ -201,18 +285,21 @@ public class GameStateService {
                 updates.add(new PendingUpdate(
                         game.snapshot(), "progress.items." + item.name(), "false"));
             }
+
             if (rule.unlockedPuzzleId() != null && !rule.unlockedPuzzleId().isBlank()) {
                 final String unlockKey = "unlocked.puzzles." + rule.unlockedPuzzleId();
                 game.putAttribute(unlockKey, "true");
                 updates.add(new PendingUpdate(game.snapshot(), unlockKey, "true"));
             }
+
             if (rule.unlocksExit() && game.unlockExit()) {
                 updates.add(new PendingUpdate(game.snapshot(), EXIT_UNLOCKED_KEY, "true"));
             }
 
             gameRepository.save(game);
-            updates.forEach(update -> publishUpdate(
-                    update.state(), username, update.key(), update.value()));
+            updates.forEach(update ->
+                    publishUpdate(update.state(), username, update.key(), update.value()));
+
             return ItemInteractionResult.accepted(
                     rule.interactionId(),
                     "Το αντικείμενο " + item.name() + " χρησιμοποιήθηκε και καταναλώθηκε.");
@@ -310,10 +397,13 @@ public class GameStateService {
             final String actionId,
             final Set<ItemType> rewards) {
         if (requiredActions == null || requiredActions.isEmpty()) {
-            throw new IllegalArgumentException("An action sequence must contain at least one action");
+            throw new IllegalArgumentException(
+                    "An action sequence must contain at least one action");
         }
+
         if (requiredDistinctPlayers < 1) {
-            throw new IllegalArgumentException("Required distinct players must be at least one");
+            throw new IllegalArgumentException(
+                    "Required distinct players must be at least one");
         }
 
         final String progressKey = "progress.puzzleActions." + puzzleId;
@@ -324,12 +414,15 @@ public class GameStateService {
         synchronized (game) {
             requireInProgress(game);
             final int total = requiredActions.size();
+
             if (game.snapshot().completedPuzzleIds().contains(puzzleId)) {
                 return new PuzzleActionProgress(total, total, false, true, true, false);
             }
 
-            final String storedProgress = game.snapshot().attributes().getOrDefault(progressKey, "0");
+            final String storedProgress =
+                    game.snapshot().attributes().getOrDefault(progressKey, "0");
             final int completedActions;
+
             try {
                 completedActions = Integer.parseInt(storedProgress);
             } catch (NumberFormatException e) {
@@ -337,7 +430,8 @@ public class GameStateService {
             }
 
             if (completedActions < 0 || completedActions > total) {
-                throw new IllegalStateException("Puzzle action progress is outside the configured sequence");
+                throw new IllegalStateException(
+                        "Puzzle action progress is outside the configured sequence");
             }
 
             final boolean sequenceAlreadyComplete = completedActions == total;
@@ -367,6 +461,7 @@ public class GameStateService {
             if (!sequenceAlreadyComplete) {
                 game.putAttribute(progressKey, Integer.toString(nextAction));
             }
+
             if (newContributor) {
                 game.putAttribute(contributorsKey, String.join(",", contributors));
             }
@@ -378,6 +473,7 @@ public class GameStateService {
                 if (!sequenceAlreadyComplete) {
                     publishUpdate(actionState, username, progressKey, Integer.toString(nextAction));
                 }
+
                 if (newContributor) {
                     publishUpdate(
                             actionState, username, contributorsKey, String.join(",", contributors));
@@ -404,7 +500,8 @@ public class GameStateService {
             game.putAttribute(key, value);
             gameRepository.save(game);
             final GameState snapshot = game.snapshot();
-            final SharedStateUpdate update = publishUpdate(snapshot, username, key.trim(), value);
+            final SharedStateUpdate update =
+                    publishUpdate(snapshot, username, key.trim(), value);
             return new MutationResult(snapshot, update);
         }
     }
@@ -424,18 +521,68 @@ public class GameStateService {
 
     private void activateReadyStages(final Game game, final List<PendingUpdate> updates) {
         final GameState progress = game.snapshot();
-        for (final MissionStage stage : stageProgression.readyToActivate(
-                progress.completedPuzzleIds(), progress.collectedItems(), progress.activeStageIds())) {
+        final StageProgression progression = stageProgressionFor(game);
+
+        for (final MissionStage stage : progression.readyToActivate(
+                progress.completedPuzzleIds(),
+                progress.collectedItems(),
+                progress.activeStageIds())) {
             if (game.activateStage(stage.id())) {
-                updates.add(new PendingUpdate(game.snapshot(), STAGE_KEY_PREFIX + stage.id(), "true"));
+                updates.add(new PendingUpdate(
+                        game.snapshot(), STAGE_KEY_PREFIX + stage.id(), "true"));
             }
+
             if (stage.unlocksExit() && game.unlockExit()) {
-                updates.add(new PendingUpdate(game.snapshot(), EXIT_UNLOCKED_KEY, "true"));
+                updates.add(new PendingUpdate(
+                        game.snapshot(), EXIT_UNLOCKED_KEY, "true"));
             }
         }
     }
 
     /**
+     * Returns the progression configured for the mission of this game's run.
+     * Legacy constructors continue to use their supplied fallback progression.
+     */
+    private StageProgression stageProgressionFor(final Game game) {
+        if (missionCatalog == null) {
+            return defaultStageProgression;
+        }
+
+        final MissionRun run = missionRuns.findById(game.snapshot().missionRunId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Το mission run του παιχνιδιού δεν βρέθηκε."));
+
+        final MissionDefinition mission = missionCatalog.findById(run.missionId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Η αποστολή δεν βρέθηκε: " + run.missionId()));
+
+        final List<MissionStage> stages = mission.stages().stream()
+                .map(stage -> new MissionStage(
+                        stage.id(),
+                        Set.copyOf(stage.requiredPuzzleIds()),
+                        stage.requiredItems().stream()
+                                .map(ItemType::valueOf)
+                                .collect(Collectors.toSet()),
+                        stage.unlocksExit()))
+                .toList();
+
+        return new StageProgression(stages);
+    }
+
+    /**
+     * Returns the initial room configured for the mission of this run.
+     */
+    private String initialRoomIdFor(final MissionRun run) {
+        if (missionCatalog == null) {
+            return Game.INITIAL_ROOM_ID;
+        }
+
+        return missionCatalog.findById(run.missionId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Η αποστολή δεν βρέθηκε: " + run.missionId()))
+                .initialRoomId();
+    }
+     /**
      * US-038: refuses a change once the mission is completed. Called inside the lock of the game, before anything
      * is changed, so a refused change leaves the state and the published updates untouched.
      */
@@ -448,6 +595,7 @@ public class GameStateService {
     private Game requireGame(final String joinCode, final String username) {
         final GameSession session = findSession(joinCode);
         requireParticipant(session, username);
+
         return missionRuns.findActiveBySessionId(session.id())
                 .flatMap(run -> gameRepository.findByMissionRunId(run.id()))
                 .orElseThrow(() -> new IllegalStateException(
@@ -460,30 +608,40 @@ public class GameStateService {
      */
     private MissionRun activeRun(final UUID sessionId) {
         return missionRuns.findActiveBySessionId(sessionId)
-                .orElseGet(() -> missionRuns.save(MissionRun.first(UUID.randomUUID(), sessionId, clock.instant())));
+                .orElseGet(() -> missionRuns.save(
+                        MissionRun.first(UUID.randomUUID(), sessionId, clock.instant())));
     }
 
     private GameSession findSession(final String joinCode) {
         if (joinCode == null || joinCode.isBlank()) {
-            throw new IllegalArgumentException("Ο κωδικός συνεδρίας δεν μπορεί να είναι κενός.");
+            throw new IllegalArgumentException(
+                    "Ο κωδικός συνεδρίας δεν μπορεί να είναι κενός.");
         }
-        return gameSessionRepository.findByJoinCode(joinCode.trim().toUpperCase(Locale.ROOT))
-                .orElseThrow(() -> new GameSessionNotFoundException("Μη έγκυρος κωδικός συνεδρίας."));
+
+        return gameSessionRepository.findByJoinCode(
+                        joinCode.trim().toUpperCase(Locale.ROOT))
+                .orElseThrow(() -> new GameSessionNotFoundException(
+                        "Μη έγκυρος κωδικός συνεδρίας."));
     }
 
     private void requireParticipant(final GameSession session, final String username) {
         if (username == null || username.isBlank()) {
             throw new IllegalArgumentException("Απαιτείται σύνδεση χρήστη.");
         }
+
         final String name = username.trim();
         final Optional<SessionParticipants> participants =
                 participantsRepository.findBySessionId(session.id());
+
         final boolean isMember = participants
-                .map(p -> p.getPlayers().stream().anyMatch(player -> player.equalsIgnoreCase(name)))
+                .map(p -> p.getPlayers().stream()
+                        .anyMatch(player -> player.equalsIgnoreCase(name)))
                 .orElse(session.creatorUsername().equalsIgnoreCase(name));
+
         if (!isMember) {
             throw new SecurityException("Δεν συμμετέχεις σε αυτή τη συνεδρία.");
         }
+
         if (participants.map(p -> !p.isActive()).orElse(false)) {
             throw new IllegalStateException("Η συνεδρία δεν είναι πλέον ενεργή.");
         }

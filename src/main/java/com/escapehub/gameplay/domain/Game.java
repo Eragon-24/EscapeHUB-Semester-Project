@@ -1,3 +1,4 @@
+
 package com.escapehub.gameplay.domain;
 
 import java.time.Instant;
@@ -25,15 +26,35 @@ public class Game {
     private long version;
 
     /**
-     * Creates the game of one mission run (US-027).
+     * Creates the game of one mission run using the original laboratory room.
      *
      * @param sessionId the session the run belongs to
      * @param missionRunId the run that owns this game and all of its progress
      */
     public Game(final UUID sessionId, final UUID missionRunId) {
+        this(sessionId, missionRunId, INITIAL_ROOM_ID);
+    }
+
+    /**
+     * Creates the game of one mission run using the configured initial room.
+     *
+     * @param sessionId the session the run belongs to
+     * @param missionRunId the run that owns this game and all of its progress
+     * @param initialRoomId the room where the mission starts
+     */
+    public Game(
+            final UUID sessionId,
+            final UUID missionRunId,
+            final String initialRoomId) {
+
         this.sessionId = Objects.requireNonNull(sessionId, "Session id must not be null");
         this.missionRunId = Objects.requireNonNull(missionRunId, "Mission run id must not be null");
-        this.currentRoomId = INITIAL_ROOM_ID;
+
+        if (initialRoomId == null || initialRoomId.isBlank()) {
+            throw new IllegalArgumentException("Initial room id must not be blank");
+        }
+
+        this.currentRoomId = initialRoomId.trim();
         this.status = GameStatus.IN_PROGRESS;
     }
 
@@ -111,6 +132,7 @@ public class Game {
         }
         return changed;
     }
+
     public synchronized boolean hasItem(final ItemType item) {
         if (item == null) {
             return false;
