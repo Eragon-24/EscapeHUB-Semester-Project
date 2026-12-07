@@ -581,6 +581,8 @@ public class GameStateService {
                 .orElseThrow(() -> new IllegalStateException(
                         "Η αποστολή δεν βρέθηκε: " + run.missionId()))
                 .initialRoomId();
+    }
+     /**
      * US-038: refuses a change once the mission is completed. Called inside the lock of the game, before anything
      * is changed, so a refused change leaves the state and the published updates untouched.
      */
