@@ -43,6 +43,9 @@ The branch provides a browser-based room view and the first game-session creatio
 - `POST /game-sessions`: creates a session for the authenticated user and displays its six-character join code (**US-011**).
 - The **US-024** exit unlock is based on server-validated puzzle completion and collected items in the session's shared game state.
 - `PostgresGameRepository` (profile `postgres`) persists the game state, including solved puzzles, collected items and the exit state (migration `V4`). The default `local` profile keeps it in memory.
+- Active mission runs can be explicitly saved and resumed with `POST /game-sessions/{sessionId}/mission-runs/save`
+  and `POST /game-sessions/{sessionId}/mission-runs/resume`. The snapshot contains room, inventory, puzzles,
+  choices/unlocked routes and evidence; the `postgres` profile restores it from durable storage after restart.
 - With the default `local` profile all data is in memory and is lost when the server restarts.
 - The existing `GET /room` page and its V0.1 notebook interaction remain available; it links to the new room view.
 
