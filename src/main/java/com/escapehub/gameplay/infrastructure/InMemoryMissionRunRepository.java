@@ -1,3 +1,4 @@
+
 package com.escapehub.gameplay.infrastructure;
 
 import com.escapehub.gameplay.application.MissionRunRepository;
@@ -31,7 +32,8 @@ public class InMemoryMissionRunRepository implements MissionRunRepository {
             findActiveBySessionId(run.sessionId())
                     .filter(active -> !active.id().equals(run.id()))
                     .ifPresent(active -> {
-                        throw new IllegalArgumentException("A session can have only one active mission run");
+                        throw new IllegalArgumentException(
+                                "A session can have only one active mission run");
                     });
         }
         runs.put(run.id(), run);
@@ -46,7 +48,8 @@ public class InMemoryMissionRunRepository implements MissionRunRepository {
     @Override
     public synchronized Optional<MissionRun> findActiveBySessionId(final UUID sessionId) {
         return runs.values().stream()
-                .filter(run -> run.sessionId().equals(sessionId) && run.status() == MissionRunStatus.ACTIVE)
+                .filter(run -> run.sessionId().equals(sessionId)
+                        && run.status() == MissionRunStatus.ACTIVE)
                 .findFirst();
     }
 
@@ -61,12 +64,37 @@ public class InMemoryMissionRunRepository implements MissionRunRepository {
     @Override
     public synchronized Optional<MissionRun> startNext(
             final UUID sessionId, final UUID nextRunId, final Instant now) {
+        return startNextInternal(sessionId, nextRunId, null, now);
+    }
+
+    @Override
+    public synchronized Optional<MissionRun> startNext(
+            final UUID sessionId,
+            final UUID nextRunId,
+            final String missionId,
+            final Instant now) {
+        if (missionId == null || missionId.isBlank()) {
+            throw new IllegalArgumentException("Mission id must not be blank");
+        }
+        return startNextInternal(sessionId, nextRunId, missionId, now);
+    }
+
+    private Optional<MissionRun> startNextInternal(
+            final UUID sessionId,
+            final UUID nextRunId,
+            final String missionId,
+            final Instant now) {
         final Optional<MissionRun> active = findActiveBySessionId(sessionId);
         if (active.isEmpty()) {
             return Optional.empty();
         }
+
         runs.put(active.get().id(), active.get().complete(now));
-        final MissionRun next = active.get().next(nextRunId, now);
+
+        final MissionRun next = missionId == null
+                ? active.get().next(nextRunId, now)
+                : active.get().next(nextRunId, missionId, now);
+
         runs.put(next.id(), next);
         return Optional.of(next);
     }
