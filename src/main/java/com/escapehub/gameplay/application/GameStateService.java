@@ -4,9 +4,11 @@ package com.escapehub.gameplay.application;
 import com.escapehub.gameplay.domain.Game;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
+import com.escapehub.gameplay.domain.GameStatus;
 import com.escapehub.gameplay.domain.ItemInteractionResult;
 import com.escapehub.gameplay.domain.ItemInteractionRule;
 import com.escapehub.gameplay.domain.ItemType;
+import com.escapehub.gameplay.domain.MissionCompletion;
 import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.domain.MissionStage;
 import com.escapehub.gameplay.domain.RouteDiscovery;
@@ -34,6 +36,7 @@ public class GameStateService {
 
     private static final String CURRENT_ROOM_KEY = "game.currentRoomId";
     private static final String EXIT_UNLOCKED_KEY = "game.exitUnlocked";
+    private static final String STATUS_KEY = "game.status";
     private static final String STAGE_KEY_PREFIX = "progress.stages.";
 
     private final GameSessionRepository gameSessionRepository;
@@ -172,6 +175,7 @@ public class GameStateService {
             final String joinCode, final String username, final String roomId) {
         final Game game = requireGame(joinCode, username);
         synchronized (game) {
+            requireInProgress(game);
             game.changeRoom(roomId);
             gameRepository.save(game);
             final GameState snapshot = game.snapshot();
@@ -217,6 +221,7 @@ public class GameStateService {
             final Set<ItemType> rewards) {
         final Game game = requireGame(joinCode, username);
         synchronized (game) {
+            requireInProgress(game);
             if (!game.completePuzzle(puzzleId)) {
                 return Optional.empty();
             }
@@ -257,6 +262,7 @@ public class GameStateService {
             final ItemType item) {
         final Game game = requireGame(joinCode, username);
         synchronized (game) {
+            requireInProgress(game);
             final String interactionKey = "interactions." + rule.interactionId();
 
             if ("COMPLETED".equals(game.snapshot().attributes().get(interactionKey))) {
@@ -318,6 +324,7 @@ public class GameStateService {
             final RouteDiscovery discovery) {
         final Game game = requireGame(joinCode, username);
         synchronized (game) {
+            requireInProgress(game);
             final GameState before = game.snapshot();
             final boolean objectiveDone = "true".equals(before.attributes().get(RouteMap.OBJECTIVE_KEY));
             final Set<String> discovered = routeMap.discoveredIn(before.attributes());
@@ -348,6 +355,38 @@ public class GameStateService {
         }
     }
 
+    /**
+     * US-038: records the completion of the mission of the active run when the rule is satisfied. The check and the
+     * change happen as one step, so of several simultaneous calls exactly one records the completion; every other
+     * call, and every call after it, changes and publishes nothing.
+     *
+     * @param joinCode session join code
+     * @param username participant who completes the mission
+     * @param rule conditions of the mission completion
+     * @return what happened, with the progress of the run
+     */
+    public synchronized MissionCompletionResult completeMission(
+            final String joinCode, final String username, final MissionCompletion rule) {
+        final Game game = requireGame(joinCode, username);
+        synchronized (game) {
+                        final GameState before = game.snapshot();
+            if (before.status() == GameStatus.COMPLETED) {
+                return new MissionCompletionResult(
+                        MissionCompletionResult.Status.ALREADY_COMPLETED, before, List.of());
+            }
+            final List<MissionCompletion.Requirement> unmet = rule.unmet(before);
+            if (!unmet.isEmpty()) {
+                return new MissionCompletionResult(
+                        MissionCompletionResult.Status.REQUIREMENTS_NOT_MET, before, unmet);
+            }
+            game.completeMission(Instant.now(clock));
+            gameRepository.save(game);
+            final GameState after = game.snapshot();
+            publishUpdate(after, username, STATUS_KEY, GameStatus.COMPLETED.name());
+            return new MissionCompletionResult(MissionCompletionResult.Status.COMPLETED, after, List.of());
+        }
+    }
+
     /** Records sequence actions and requires the configured number of distinct contributors. */
     public synchronized PuzzleActionProgress performPuzzleAction(
             final String joinCode,
@@ -373,6 +412,7 @@ public class GameStateService {
         final Game game = requireGame(joinCode, username);
 
         synchronized (game) {
+            requireInProgress(game);
             final int total = requiredActions.size();
 
             if (game.snapshot().completedPuzzleIds().contains(puzzleId)) {
@@ -456,6 +496,7 @@ public class GameStateService {
             final String joinCode, final String username, final String key, final String value) {
         final Game game = requireGame(joinCode, username);
         synchronized (game) {
+            requireInProgress(game);
             game.putAttribute(key, value);
             gameRepository.save(game);
             final GameState snapshot = game.snapshot();
@@ -540,6 +581,13 @@ public class GameStateService {
                 .orElseThrow(() -> new IllegalStateException(
                         "Η αποστολή δεν βρέθηκε: " + run.missionId()))
                 .initialRoomId();
+     * US-038: refuses a change once the mission is completed. Called inside the lock of the game, before anything
+     * is changed, so a refused change leaves the state and the published updates untouched.
+     */
+    private static void requireInProgress(final Game game) {
+        if (game.isMissionCompleted()) {
+            throw new MissionCompletedException();
+        }
     }
 
     private Game requireGame(final String joinCode, final String username) {

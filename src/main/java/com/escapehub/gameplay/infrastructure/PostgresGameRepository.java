@@ -5,6 +5,8 @@ import com.escapehub.gameplay.domain.Game;
 import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.GameStatus;
 import com.escapehub.gameplay.domain.ItemType;
+import java.sql.Timestamp;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,17 +49,19 @@ public class PostgresGameRepository implements GameRepository {
 
             jdbcTemplate.update(
                     """
-                            INSERT INTO game_state (mission_run_id, status, version, exit_unlocked)
-                            VALUES (?, ?, ?, ?)
+                            INSERT INTO game_state (mission_run_id, status, version, exit_unlocked, completed_at)
+                            VALUES (?, ?, ?, ?, ?)
                             ON CONFLICT (mission_run_id)
                             DO UPDATE SET status = EXCLUDED.status,
                                           version = EXCLUDED.version,
-                                          exit_unlocked = EXCLUDED.exit_unlocked
+                                          exit_unlocked = EXCLUDED.exit_unlocked,
+                                          completed_at = EXCLUDED.completed_at
                             """,
                     runId,
                     snapshot.status().name(),
                     snapshot.version(),
-                    snapshot.exitUnlocked()
+                    snapshot.exitUnlocked(),
+                    snapshot.completedAt() == null ? null : Timestamp.from(snapshot.completedAt())
             );
 
             jdbcTemplate.update("DELETE FROM game_attribute WHERE mission_run_id = ?", runId);
@@ -86,7 +90,7 @@ public class PostgresGameRepository implements GameRepository {
     public Optional<Game> findByMissionRunId(final UUID missionRunId) {
         final List<GameState> states = jdbcTemplate.query(
                 """
-                        SELECT mr.session_id, gs.status, gs.version, gs.exit_unlocked
+                        SELECT mr.session_id, gs.status, gs.version, gs.exit_unlocked, gs.completed_at
                         FROM game_state gs
                         JOIN mission_run mr ON mr.id = gs.mission_run_id
                         WHERE gs.mission_run_id = ?
@@ -101,7 +105,9 @@ public class PostgresGameRepository implements GameRepository {
                         collectedItems(missionRunId),
                         rs.getBoolean("exit_unlocked"),
                         rs.getLong("version"),
-                        activeStages(missionRunId)),
+                        activeStages(missionRunId),
+                        Optional.ofNullable(rs.getObject("completed_at", OffsetDateTime.class))
+                                .map(OffsetDateTime::toInstant).orElse(null)),
                 missionRunId
         );
 
@@ -139,7 +145,8 @@ public class PostgresGameRepository implements GameRepository {
                 state.collectedItems(),
                 state.exitUnlocked(),
                 state.version(),
-                state.activeStageIds())));
+                state.activeStageIds(),
+                state.completedAt())));
     }
 
     private void saveProgress(final UUID runId, final GameState snapshot) {
