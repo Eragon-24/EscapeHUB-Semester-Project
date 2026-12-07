@@ -30,6 +30,12 @@ public class SharedStateService {
     /** Keys with this prefix are the session inventory and are written only by {@link #interact} (US-027). */
     public static final String INVENTORY_KEY_PREFIX = "inventory.";
 
+    /** Keys with this prefix record server-validated item interactions (US-029, US-041). */
+    public static final String INTERACTIONS_KEY_PREFIX = "interactions.";
+
+    /** Keys with this prefix record server-validated puzzle or room unlocks (US-029, US-041). */
+    public static final String UNLOCKED_KEY_PREFIX = "unlocked.";
+
     private static final Set<String> RESERVED_KEYS = Set.of(
             "game.currentRoomId",
             "game.status",
@@ -48,6 +54,7 @@ public class SharedStateService {
      * @param participants session participants
      * @param gameStates the US-013 game state service
      * @param rules rules contributed by gameplay stories; may be empty
+     * @param itemCatalog catalog of pickable room items
      */
     public SharedStateService(
             final GameSessionRepository sessions,
@@ -118,7 +125,10 @@ public class SharedStateService {
             final UUID sessionId, final String username, final String key, final String value) {
         requireParticipant(sessionId, username);
         if (key == null || !KEY_PATTERN.matcher(key).matches() || RESERVED_KEYS.contains(key)
-                || key.startsWith(PROGRESS_KEY_PREFIX) || key.startsWith(INVENTORY_KEY_PREFIX)) {
+                || key.startsWith(PROGRESS_KEY_PREFIX)
+                || key.startsWith(INVENTORY_KEY_PREFIX)
+                || key.startsWith(INTERACTIONS_KEY_PREFIX)
+                || key.startsWith(UNLOCKED_KEY_PREFIX)) {
             throw new StateChangeRejectedException("Μη έγκυρο κλειδί κατάστασης.");
         }
         if (value == null || value.length() > MAX_VALUE_LENGTH) {
