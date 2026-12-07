@@ -1,3 +1,4 @@
+
 package com.escapehub.gameplay.infrastructure;
 
 import com.escapehub.gameplay.application.MissionRunRepository;
@@ -17,18 +18,20 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * PostgreSQL adapter for mission runs (migration V7). The database itself guarantees that a session has at
- * most one active run.
+ * PostgreSQL adapter for mission runs.
+ * The database itself guarantees that a session has at most one active run.
  */
 @Repository
 @Profile("postgres")
 public class PostgresMissionRunRepository implements MissionRunRepository {
 
-    private static final String COLUMNS = "id, session_id, run_number, status, started_at, ended_at";
+    private static final String COLUMNS =
+            "id, session_id, mission_id, run_number, status, started_at, ended_at";
 
     private static final RowMapper<MissionRun> RUN_MAPPER = (rs, row) -> new MissionRun(
             rs.getObject("id", UUID.class),
             rs.getObject("session_id", UUID.class),
+            rs.getString("mission_id"),
             rs.getInt("run_number"),
             MissionRunStatus.valueOf(rs.getString("status")),
             rs.getObject("started_at", OffsetDateTime.class).toInstant(),
@@ -58,13 +61,16 @@ public class PostgresMissionRunRepository implements MissionRunRepository {
         }
         jdbcTemplate.update(
                 """
-                        INSERT INTO mission_run (id, session_id, run_number, status, started_at, ended_at)
-                        VALUES (?, ?, ?, ?, ?, ?)
+                        INSERT INTO mission_run (
+                            id, session_id, mission_id, run_number, status, started_at, ended_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT (id)
                         DO UPDATE SET status = EXCLUDED.status, ended_at = EXCLUDED.ended_at
                         """,
                 run.id(),
                 run.sessionId(),
+                run.missionId(),
                 run.number(),
                 run.status().name(),
                 Timestamp.from(run.startedAt()),
@@ -75,35 +81,76 @@ public class PostgresMissionRunRepository implements MissionRunRepository {
     @Override
     public Optional<MissionRun> findById(final UUID id) {
         return jdbcTemplate.query(
-                "SELECT " + COLUMNS + " FROM mission_run WHERE id = ?", RUN_MAPPER, id).stream().findFirst();
+                        "SELECT " + COLUMNS + " FROM mission_run WHERE id = ?",
+                        RUN_MAPPER,
+                        id)
+                .stream().findFirst();
     }
 
     @Override
     public Optional<MissionRun> findActiveBySessionId(final UUID sessionId) {
         return jdbcTemplate.query(
-                "SELECT " + COLUMNS + " FROM mission_run WHERE session_id = ? AND status = 'ACTIVE'",
-                RUN_MAPPER, sessionId).stream().findFirst();
+                        "SELECT " + COLUMNS
+                                + " FROM mission_run WHERE session_id = ? AND status = 'ACTIVE'",
+                        RUN_MAPPER,
+                        sessionId)
+                .stream().findFirst();
     }
 
     @Override
     public List<MissionRun> findBySessionId(final UUID sessionId) {
         return jdbcTemplate.query(
-                "SELECT " + COLUMNS + " FROM mission_run WHERE session_id = ? ORDER BY run_number",
-                RUN_MAPPER, sessionId);
+                "SELECT " + COLUMNS
+                        + " FROM mission_run WHERE session_id = ? ORDER BY run_number",
+                RUN_MAPPER,
+                sessionId);
     }
 
     @Override
-    public Optional<MissionRun> startNext(final UUID sessionId, final UUID nextRunId, final Instant now) {
+    public Optional<MissionRun> startNext(
+            final UUID sessionId,
+            final UUID nextRunId,
+            final Instant now) {
+        return startNextInternal(sessionId, nextRunId, null, now);
+    }
+
+    @Override
+    public Optional<MissionRun> startNext(
+            final UUID sessionId,
+            final UUID nextRunId,
+            final String missionId,
+            final Instant now) {
+        if (missionId == null || missionId.isBlank()) {
+            throw new IllegalArgumentException("Mission id must not be blank");
+        }
+        return startNextInternal(sessionId, nextRunId, missionId, now);
+    }
+
+    private Optional<MissionRun> startNextInternal(
+            final UUID sessionId,
+            final UUID nextRunId,
+            final String missionId,
+            final Instant now) {
+
         return transactionTemplate.execute(status -> {
             final Optional<MissionRun> active = jdbcTemplate.query(
-                    "SELECT " + COLUMNS + " FROM mission_run WHERE session_id = ? AND status = 'ACTIVE' FOR UPDATE",
-                    RUN_MAPPER, sessionId).stream().findFirst();
+                    "SELECT " + COLUMNS
+                            + " FROM mission_run WHERE session_id = ? AND status = 'ACTIVE' FOR UPDATE",
+                    RUN_MAPPER,
+                    sessionId).stream().findFirst();
+
             if (active.isEmpty()) {
                 return Optional.empty();
             }
+
             // Complete the old run first, so the unique index of active runs is never violated.
             save(active.get().complete(now));
-            return Optional.of(save(active.get().next(nextRunId, now)));
+
+            final MissionRun next = missionId == null
+                    ? active.get().next(nextRunId, now)
+                    : active.get().next(nextRunId, missionId, now);
+
+            return Optional.of(save(next));
         });
     }
 }

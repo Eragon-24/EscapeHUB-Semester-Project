@@ -13,48 +13,62 @@ import com.escapehub.gameplay.domain.InventoryView;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.domain.MissionRunStatus;
-import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
+import com.escapehub.evidence.domain.EvidenceEntry;
+import com.escapehub.evidence.application.EvidenceRepository;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
-/** US-027: the mission run owns the gameplay progress, so runs of one session keep separate inventories. */
+/**
+ * US-027: the mission run owns the gameplay progress, so runs of one session keep separate inventories.
+ */
 class MissionRunServiceTest {
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-30T10:00:00Z"), ZoneOffset.UTC);
 
-    private InMemoryGameRepository games;
+    private GameRepository games;
     private InMemoryMissionRunRepository missionRuns;
     private SharedStateService sharedState;
     private InventoryService inventory;
     private MissionRunService runs;
     private GameSession session;
+    private EvidenceRepository evidence;
+    private InMemoryGameSessionRepository sessions;
+    private InMemorySessionParticipantsRepository participants;
+    private RoomItemCatalog catalog;
+    private Map<UUID, GameState> persistedGames;
+    private Map<UUID, List<EvidenceEntry>> persistedEvidence;
 
     @BeforeEach
     void setUp() {
-        final InMemoryGameSessionRepository sessions = new InMemoryGameSessionRepository();
-        final InMemorySessionParticipantsRepository participants =
-                new InMemorySessionParticipantsRepository();
-        games = new InMemoryGameRepository();
+        sessions = new InMemoryGameSessionRepository();
+        participants = new InMemorySessionParticipantsRepository();
+        persistedGames = new HashMap<>();
+        persistedEvidence = new HashMap<>();
+        games = new RestartableGameRepository(persistedGames);
         missionRuns = new InMemoryMissionRunRepository();
-        final GameStateService gameStates = new GameStateService(
-                sessions, participants, games, missionRuns, new InMemorySessionUpdateChannel(), clock);
-        final RoomItemCatalog catalog = new RoomItemCatalog(Map.of(
+        catalog = new RoomItemCatalog(Map.of(
                 "abandoned-laboratory", Map.of("lab-notebook", "Σημειωματάριο")));
-        sharedState = new SharedStateService(sessions, participants, gameStates, List.of(), catalog);
+        sharedState = createSharedState(games);
         inventory = new InventoryService(sharedState, catalog, missionRuns, games);
-        runs = new MissionRunService(sessions, sharedState, missionRuns, clock);
+        evidence = new RestartableEvidenceRepository(persistedEvidence);
+        runs = new MissionRunService(sessions, sharedState, missionRuns, clock, games, evidence);
         session = new CreateGameSessionService(sessions).createSession("alice");
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
     }
@@ -62,6 +76,17 @@ class MissionRunServiceTest {
     private Game activeGame() {
         final MissionRun run = missionRuns.findActiveBySessionId(session.id()).orElseThrow();
         return games.findByMissionRunId(run.id()).orElseThrow();
+    }
+
+    private SharedStateService createSharedState(final GameRepository gameRepository) {
+        final GameStateService gameStates = new GameStateService(
+                sessions,
+                participants,
+                gameRepository,
+                missionRuns,
+                new InMemorySessionUpdateChannel(),
+                clock);
+        return new SharedStateService(sessions, participants, gameStates, List.of(), catalog);
     }
 
     @Test
@@ -151,6 +176,7 @@ class MissionRunServiceTest {
         firstGame.collectItem(ItemType.LAB_KEY);
         firstGame.completePuzzle("chest");
         firstGame.putAttribute("lamp", "on");
+        games.save(firstGame);
 
         runs.startNewRun(session.id(), "alice");
 
@@ -208,5 +234,94 @@ class MissionRunServiceTest {
         assertThrows(NoSuchElementException.class, () -> runs.startNewRun(UUID.randomUUID(), "alice"));
         assertThrows(AccessDeniedException.class, () -> runs.listRuns(session.id(), "mallory"));
         assertTrue(runs.listRuns(session.id(), "alice").isEmpty());
+    }
+
+    @Test
+    void saveAndResumePreserveRoomInventoryPuzzlesChoicesAndEvidence() {
+        final MissionRun run = missionRuns.findActiveBySessionId(session.id()).orElseGet(() -> {
+            sharedState.snapshot(session.id(), "alice");
+            return missionRuns.findActiveBySessionId(session.id()).orElseThrow();
+        });
+        final Game game = games.findByMissionRunId(run.id()).orElseThrow();
+        game.changeRoom("archive-room");
+        game.collectItem(ItemType.LAB_KEY);
+        game.completePuzzle("chest");
+        game.putAttribute("choice.key", "east");
+        game.putAttribute("unlocked.puzzles.secret", "true");
+        game.unlockExit();
+        games.save(game);
+        evidence.save(new EvidenceEntry(
+                UUID.randomUUID(), session.id(), run.id(), "note",
+                "Laboratory note", "A hidden message", clock.instant()));
+
+        final var saved = runs.saveRun(session.id(), "alice");
+        final GameRepository restartedGames = new RestartableGameRepository(persistedGames);
+        final EvidenceRepository restartedEvidence = new RestartableEvidenceRepository(persistedEvidence);
+        final SharedStateService restartedSharedState = createSharedState(restartedGames);
+        final MissionRunService restartedRuns = new MissionRunService(
+                sessions, restartedSharedState, missionRuns, clock, restartedGames, restartedEvidence);
+        final var resumed = restartedRuns.resumeRun(session.id(), "alice");
+
+        assertEquals(saved.missionRun(), resumed.missionRun());
+        assertEquals(saved.gameState().missionRunId(), resumed.gameState().missionRunId());
+        assertEquals(saved.gameState(), resumed.gameState());
+        assertEquals("archive-room", resumed.gameState().currentRoomId());
+        assertTrue(resumed.gameState().collectedItems().contains(ItemType.LAB_KEY));
+        assertTrue(resumed.gameState().completedPuzzleIds().contains("chest"));
+        assertEquals("east", resumed.gameState().attributes().get("choice.key"));
+        assertEquals("true", resumed.gameState().attributes().get("unlocked.puzzles.secret"));
+        assertTrue(resumed.gameState().exitUnlocked());
+        assertEquals(1, resumed.evidence().size());
+        assertEquals("NOTE", resumed.evidence().get(0).evidenceId());
+        assertEquals(saved.evidence(), resumed.evidence());
+        assertTrue(restartedGames.findByMissionRunId(run.id()).isPresent());
+    }
+
+    private static final class RestartableGameRepository implements GameRepository {
+
+        private final Map<UUID, GameState> storage;
+
+        private RestartableGameRepository(final Map<UUID, GameState> storage) {
+            this.storage = storage;
+        }
+
+        @Override
+        public synchronized Game save(final Game game) {
+            storage.put(game.getMissionRunId(), game.snapshot());
+            return game;
+        }
+
+        @Override
+        public synchronized Optional<Game> findByMissionRunId(final UUID missionRunId) {
+            return Optional.ofNullable(storage.get(missionRunId)).map(Game::restore);
+        }
+    }
+
+    private static final class RestartableEvidenceRepository implements EvidenceRepository {
+
+        private final Map<UUID, List<EvidenceEntry>> storage;
+
+        private RestartableEvidenceRepository(final Map<UUID, List<EvidenceEntry>> storage) {
+            this.storage = storage;
+        }
+
+        @Override
+        public synchronized EvidenceEntry save(final EvidenceEntry entry) {
+            storage.computeIfAbsent(entry.missionRunId(), ignored -> new ArrayList<>()).add(entry);
+            return entry;
+        }
+
+        @Override
+        public synchronized List<EvidenceEntry> findBySessionId(final UUID sessionId) {
+            return storage.values().stream()
+                    .flatMap(List::stream)
+                    .filter(entry -> entry.sessionId().equals(sessionId))
+                    .toList();
+        }
+
+        @Override
+        public synchronized List<EvidenceEntry> findByMissionRunId(final UUID missionRunId) {
+            return List.copyOf(storage.getOrDefault(missionRunId, List.of()));
+        }
     }
 }

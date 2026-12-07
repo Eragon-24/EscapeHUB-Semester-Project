@@ -1,0 +1,54 @@
+
+package com.escapehub.mission.domain;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Complete definition of a configurable mission.
+ *
+ * @param id stable mission identifier
+ * @param name player-facing mission name
+ * @param initialRoomId room where the mission starts
+ * @param rooms rooms available in the mission
+ * @param stages progression stages of the mission
+ */
+public record MissionDefinition(
+        String id,
+        String name,
+        String initialRoomId,
+        List<Room> rooms,
+        List<Stage> stages) {
+
+    public MissionDefinition {
+        rooms = List.copyOf(rooms);
+        stages = List.copyOf(stages);
+    }
+
+    /** A room belonging to a mission. */
+    public record Room(
+            String id,
+            String name,
+            String description,
+            Map<String, String> items,
+            List<String> puzzleIds) {
+
+        public Room {
+            items = Map.copyOf(items);
+            puzzleIds = List.copyOf(puzzleIds);
+        }
+    }
+
+    /** Conditions required to activate a mission stage. */
+    public record Stage(
+            String id,
+            List<String> requiredPuzzleIds,
+            List<String> requiredItems,
+            boolean unlocksExit) {
+
+        public Stage {
+            requiredPuzzleIds = List.copyOf(requiredPuzzleIds);
+            requiredItems = List.copyOf(requiredItems);
+        }
+    }
+}
