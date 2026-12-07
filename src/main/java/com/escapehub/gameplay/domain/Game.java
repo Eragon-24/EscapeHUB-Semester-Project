@@ -1,5 +1,6 @@
 package com.escapehub.gameplay.domain;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -20,6 +21,7 @@ public class Game {
     private final Set<ItemType> collectedItems = new HashSet<>();
     private boolean exitUnlocked;
     private final Set<String> activeStageIds = new HashSet<>();
+    private Instant completedAt;
     private long version;
 
     /**
@@ -51,6 +53,7 @@ public class Game {
         game.collectedItems.addAll(state.collectedItems());
         game.exitUnlocked = state.exitUnlocked();
         game.activeStageIds.addAll(state.activeStageIds());
+        game.completedAt = state.completedAt();
         game.version = state.version();
         return game;
     }
@@ -152,6 +155,31 @@ public class Game {
         return changed;
     }
 
+    /**
+     * US-038: records the completion of the mission. A mission is completed only once.
+     *
+     * @param at when the mission was completed
+     * @throws IllegalStateException when the mission is already completed
+     */
+    public synchronized void completeMission(final Instant at) {
+        Objects.requireNonNull(at, "Completion time must not be null");
+        if (status == GameStatus.COMPLETED) {
+            throw new IllegalStateException("Η αποστολή έχει ήδη ολοκληρωθεί.");
+        }
+        status = GameStatus.COMPLETED;
+        completedAt = at;
+        version++;
+    }
+
+    /**
+     * Returns whether the mission of this game is completed (US-038).
+     *
+     * @return true once {@link #completeMission(Instant)} has been called
+     */
+    public synchronized boolean isMissionCompleted() {
+        return status == GameStatus.COMPLETED;
+    }
+
     public synchronized GameState snapshot() {
         return new GameState(
                 sessionId,
@@ -163,6 +191,7 @@ public class Game {
                 collectedItems,
                 exitUnlocked,
                 version,
-                activeStageIds);
+                activeStageIds,
+                completedAt);
     }
 }
