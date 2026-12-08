@@ -1,6 +1,7 @@
 package com.escapehub.gameplay.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -15,6 +16,7 @@ import com.escapehub.gameplay.application.CreateGameSessionService;
 import com.escapehub.gameplay.application.JoinGameSessionService;
 import com.escapehub.gameplay.application.SessionParticipantsRepository;
 import com.escapehub.gameplay.application.SessionUpdateChannel;
+import com.escapehub.gameplay.application.SharedStateService;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
@@ -46,6 +48,9 @@ class SharedStateControllerTest {
 
     @Autowired
     private SessionParticipantsRepository participantsRepository;
+
+    @Autowired
+    private SharedStateService sharedState;
 
     private MockMvc mockMvc;
     private GameSession session;
