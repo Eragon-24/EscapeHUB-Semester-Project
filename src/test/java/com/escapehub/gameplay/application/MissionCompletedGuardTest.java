@@ -14,6 +14,7 @@ import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
+import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,7 @@ class MissionCompletedGuardTest {
     private InMemorySessionUpdateChannel channel;
     private GameStateService gameStates;
     private SharedStateService sharedState;
+    private SubmitPuzzleActionService puzzleActions;
     private BranchRouteService routes;
     private MissionCompletionService missions;
     private GameSession session;
@@ -45,6 +47,8 @@ class MissionCompletedGuardTest {
                 sessions, participants, new InMemoryGameRepository(), missionRuns, channel, Clock.systemUTC());
         sharedState = new SharedStateService(
                 sessions, participants, gameStates, List.of(), new RoomItemCatalog(List.of("lab-notebook")));
+        puzzleActions = new SubmitPuzzleActionService(
+                sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
         routes = new BranchRouteService(sessions, sharedState, gameStates);
         missions = new MissionCompletionService(sessions, sharedState, gameStates, missionRuns);
         session = new CreateGameSessionService(sessions).createSession("alice");
@@ -56,6 +60,12 @@ class MissionCompletedGuardTest {
     private void completeTheMission() {
         sharedState.snapshot(session.id(), "alice");
         gameStates.completePuzzle(session.joinCode(), "alice", "chest", Set.of(ItemType.LAB_KEY));
+        puzzleActions.submit(session.id(), "alice", "control-panel", "switch-on");
+        puzzleActions.submit(session.id(), "alice", "control-panel", "turn-valve");
+        assertEquals(PuzzleActionSubmissionResult.Status.WAITING_FOR_PLAYERS,
+                puzzleActions.submit(session.id(), "alice", "control-panel", "inspect").status());
+        assertEquals(PuzzleActionSubmissionResult.Status.COMPLETED,
+                puzzleActions.submit(session.id(), "bob", "control-panel", "inspect").status());
         for (final String discovery : List.of(
                 "archive-logbook", "chemistry-residue", "power-fuse-box",
                 "archive-drawer", "chemistry-formula", "power-security-log")) {

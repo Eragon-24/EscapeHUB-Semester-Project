@@ -1,6 +1,7 @@
 package com.escapehub.gameplay.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -165,10 +166,11 @@ class BackendAcceptanceFlowIntegrationTest {
 
         assertEquals(1, statuses.stream().filter("ACCEPTED"::equals).count());
         assertEquals(1, statuses.stream().filter("ALREADY_SOLVED"::equals).count());
-        assertEquals(4, updates.size());
+        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY"),
+                updates.stream().map(SharedStateUpdate::key).toList());
         final GameState finalState = sharedState.snapshot(session.id(), "conc_puzzle_alice");
         assertTrue(finalState.completedPuzzleIds().contains("chest"));
-        assertTrue(finalState.exitUnlocked());
+        assertFalse(finalState.exitUnlocked());
     }
 
     @Test

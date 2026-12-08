@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.escapehub.gameplay.application.CreateGameSessionService;
 import com.escapehub.gameplay.application.GameStateService;
+import com.escapehub.gameplay.application.JoinGameSessionService;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.ItemType;
 import java.util.List;
@@ -34,6 +35,9 @@ class MissionCompletionControllerTest {
     private CreateGameSessionService createService;
 
     @Autowired
+    private JoinGameSessionService joinService;
+
+    @Autowired
     private GameStateService gameStates;
 
     private MockMvc mockMvc;
@@ -43,6 +47,7 @@ class MissionCompletionControllerTest {
     void setUp() {
         mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         session = createService.createSession("alice");
+        joinService.joinSession(session.joinCode(), "bob");
     }
 
     private String missionPath() {
@@ -52,6 +57,22 @@ class MissionCompletionControllerTest {
     private void meetEveryCondition() throws Exception {
         mockMvc.perform(get(missionPath()).with(user("alice"))).andExpect(status().isOk());
         gameStates.completePuzzle(session.joinCode(), "alice", "chest", Set.of(ItemType.LAB_KEY));
+        mockMvc.perform(post("/game-sessions/" + session.id() + "/puzzles/control-panel/actions/switch-on")
+                        .with(user("alice")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(post("/game-sessions/" + session.id() + "/puzzles/control-panel/actions/turn-valve")
+                        .with(user("alice")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(post("/game-sessions/" + session.id() + "/puzzles/control-panel/actions/inspect")
+                        .with(user("alice")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("WAITING_FOR_PLAYERS"));
+        mockMvc.perform(post("/game-sessions/" + session.id() + "/puzzles/control-panel/actions/inspect")
+                        .with(user("bob")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
         for (final String discovery : List.of(
                 "archive-logbook", "chemistry-residue", "power-fuse-box",
                 "archive-drawer", "chemistry-formula", "power-security-log")) {

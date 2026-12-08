@@ -8,13 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameStatus;
 import com.escapehub.gameplay.domain.ItemType;
-import com.escapehub.gameplay.domain.MissionCompletion.Requirement;
 import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
+import com.escapehub.puzzle.infrastructure.InMemoryPuzzleCatalog;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -68,6 +68,7 @@ class MissionCompletionServiceTest {
     private InMemorySessionUpdateChannel channel;
     private GameStateService gameStates;
     private SharedStateService sharedState;
+    private SubmitPuzzleActionService puzzleActions;
     private BranchRouteService routes;
     private MissionCompletionService missions;
     private GameSession session;
@@ -83,6 +84,8 @@ class MissionCompletionServiceTest {
         gameStates = new GameStateService(sessions, participants, games, missionRuns, channel, clock);
         sharedState = new SharedStateService(
                 sessions, participants, gameStates, List.of(), new RoomItemCatalog(List.of("lab-notebook")));
+        puzzleActions = new SubmitPuzzleActionService(
+                sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
         routes = new BranchRouteService(sessions, sharedState, gameStates);
         missions = new MissionCompletionService(sessions, sharedState, gameStates, missionRuns);
         session = new CreateGameSessionService(sessions).createSession("alice");
@@ -92,6 +95,12 @@ class MissionCompletionServiceTest {
     private void unlockTheExit() {
         sharedState.snapshot(session.id(), "alice");
         gameStates.completePuzzle(session.joinCode(), "alice", "chest", Set.of(ItemType.LAB_KEY));
+        puzzleActions.submit(session.id(), "alice", "control-panel", "switch-on");
+        puzzleActions.submit(session.id(), "alice", "control-panel", "turn-valve");
+        assertEquals(PuzzleActionSubmissionResult.Status.WAITING_FOR_PLAYERS,
+                puzzleActions.submit(session.id(), "alice", "control-panel", "inspect").status());
+        assertEquals(PuzzleActionSubmissionResult.Status.COMPLETED,
+                puzzleActions.submit(session.id(), "bob", "control-panel", "inspect").status());
     }
 
     private void completeTheFinalObjective() {
