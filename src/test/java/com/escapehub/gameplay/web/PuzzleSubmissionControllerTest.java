@@ -130,12 +130,11 @@ class PuzzleSubmissionControllerTest {
                 .andExpect(jsonPath("$.puzzleId").value("chest"))
                 .andExpect(jsonPath("$.message").exists());
 
-        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY",
-                        "progress.stages.exit", "game.exitUnlocked"),
+        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY"),
                 bobsStream.stream().map(SharedStateUpdate::key).toList());
         final GameState seenByBob = sharedState.snapshot(session.id(), "bob");
         assertTrue(seenByBob.completedPuzzleIds().contains("chest"));
-        assertTrue(seenByBob.exitUnlocked());
+        assertFalse(seenByBob.exitUnlocked());
     }
 
     @Test
@@ -165,7 +164,7 @@ class PuzzleSubmissionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ALREADY_SOLVED"));
 
-        assertEquals(4, stream.size());
+        assertEquals(2, stream.size());
     }
 
     @Test

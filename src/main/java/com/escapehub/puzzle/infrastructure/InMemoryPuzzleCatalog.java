@@ -17,12 +17,12 @@ public class InMemoryPuzzleCatalog implements PuzzleCatalog {
                     "chest",
                     "Σεντούκι",
                     "Το σεντούκι έχει κλειδαριά με εξαψήφιο κωδικό. Πληκτρολόγησε τον κωδικό.",
-                    "483920"),
+                    "483920", List.of(), 1, false, "cabinet"),
             new PuzzleDefinition(
                     "control-panel",
                     "Πίνακας ελέγχου εργαστηρίου",
                     "Επανέφερε την τροφοδοσία του εργαστηρίου εκτελώντας τις σωστές ενέργειες στη σειρά.",
-                    List.of("switch-on", "turn-valve", "inspect"), 2));
+                    List.of("switch-on", "turn-valve", "inspect"), 2, false, "power"));
 
     private final List<PuzzleDefinition> puzzles;
 

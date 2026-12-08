@@ -52,15 +52,18 @@ class StageProgressionTest {
     }
 
     @Test
-    void laboratoryActivatesTheExitAfterTheChestAndItsKey() {
+    void laboratoryWaitsForBothRouteFindingsAndTheChestKeyBeforeActivatingTheExit() {
         final List<MissionStage> stages = StageProgression.laboratory()
                 .readyToActivate(Set.of("chest"), Set.of(ItemType.LAB_KEY), Set.of());
 
-        assertEquals(1, stages.size());
-        assertEquals("exit", stages.get(0).id());
-        assertTrue(stages.get(0).unlocksExit());
-        assertTrue(StageProgression.laboratory()
-                .readyToActivate(Set.of("chest"), Set.of(), Set.of()).isEmpty());
+        assertTrue(stages.isEmpty());
+        assertTrue(StageProgression.laboratory().readyToActivate(
+                Set.of("control-panel"), Set.of(ItemType.LAB_KEY), Set.of()).isEmpty());
+
+        final List<MissionStage> finalStage = StageProgression.laboratory()
+                .readyToActivate(Set.of("chest", "control-panel"), Set.of(ItemType.LAB_KEY), Set.of());
+        assertEquals(List.of("exit"), finalStage.stream().map(MissionStage::id).toList());
+        assertTrue(finalStage.get(0).unlocksExit());
     }
 
     @Test

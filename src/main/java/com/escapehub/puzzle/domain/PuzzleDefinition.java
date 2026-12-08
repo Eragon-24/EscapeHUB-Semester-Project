@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
  * @param solution the correct answer, checked on the server only
  * @param requiredActions actions that must be completed in order
  * @param requiredDistinctPlayers minimum number of distinct players required
+ * @param dynamicAnswer whether the answer is resolved from a mission fact at runtime
+ * @param routeId the mission route that provides this finding
  */
 public record PuzzleDefinition(
         String id,
@@ -20,9 +22,22 @@ public record PuzzleDefinition(
         String solution,
         List<String> requiredActions,
         int requiredDistinctPlayers,
-        boolean dynamicAnswer) {
+        boolean dynamicAnswer,
+        String routeId) {
 
     private static final Pattern ID = Pattern.compile("[a-z0-9-]{1,32}");
+
+    /** Backward-compatible constructor for catalog definitions with an explicit dynamic-answer flag. */
+    public PuzzleDefinition(
+            final String id,
+            final String title,
+            final String prompt,
+            final String solution,
+            final List<String> requiredActions,
+            final int requiredDistinctPlayers,
+            final boolean dynamicAnswer) {
+        this(id, title, prompt, solution, requiredActions, requiredDistinctPlayers, dynamicAnswer, "main");
+    }
 
     /** Backward-compatible constructor for catalog definitions with static answers or actions. */
     public PuzzleDefinition(
@@ -94,6 +109,9 @@ public record PuzzleDefinition(
         }
         if (requiredDistinctPlayers < 1) {
             throw new IllegalArgumentException("Required distinct players must be at least one");
+        }
+        if (routeId == null || !ID.matcher(routeId).matches()) {
+            throw new IllegalArgumentException("Route id must be 1-32 characters of a-z, 0-9 or -");
         }
 
         requiredActions = List.copyOf(requiredActions);

@@ -49,7 +49,7 @@ The branch provides a browser-based room view and the first game-session creatio
 - With the default `local` profile all data is in memory and is lost when the server restarts.
 - The existing `GET /room` page and its V0.1 notebook interaction remain available; it links to the new room view.
 
-Session participants share one authoritative game state. Puzzle answers are validated by the server, and the laboratory exit unlocks for the session after the chest puzzle is solved and its key is collected. The exit state is included in session snapshots and broadcast to connected participants over Server-Sent Events. Clients cannot write puzzle progress or the exit-unlocked state through the generic shared-state endpoint.
+Session participants share one authoritative game state. Puzzle answers are validated by the server, and the laboratory exit unlocks for the session after the cabinet route's chest/key and the power route's ordered control-panel puzzle are complete. The exit state is included in session snapshots and broadcast to connected participants over Server-Sent Events. Clients cannot write puzzle progress or the exit-unlocked state through the generic shared-state endpoint.
 
 Room item IDs and their UI display names are configured under `escapehub.game-items.rooms` in `application.yml`, grouped by room ID. Add another room as a sibling of `abandoned-laboratory` and list each item ID with its display name.
 
