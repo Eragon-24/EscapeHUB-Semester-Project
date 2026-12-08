@@ -82,7 +82,7 @@ class SharedStateControllerTest {
     }
 
     @Test
-    void validPuzzleAnswerUnlocksExitForSessionParticipants() throws Exception {
+    void chestAnswerSharesProgressButKeepsExitLockedUntilThePowerRouteIsSolved() throws Exception {
         final List<SharedStateUpdate> bobsStream = new ArrayList<>();
         channel.subscribe(session.id(), bobsStream::add);
 
@@ -94,6 +94,7 @@ class SharedStateControllerTest {
         assertEquals(List.of(
                 "progress.puzzles.chest",
                 "progress.items.LAB_KEY"), bobsStream.stream().map(SharedStateUpdate::key).toList());
+        assertFalse(sharedState.snapshot(session.id(), "bob").exitUnlocked());
     }
 
     @Test

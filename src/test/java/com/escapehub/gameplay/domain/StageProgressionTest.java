@@ -57,12 +57,13 @@ class StageProgressionTest {
                 .readyToActivate(Set.of("chest"), Set.of(ItemType.LAB_KEY), Set.of());
 
         assertTrue(stages.isEmpty());
-        assertTrue(StageProgression.laboratory().readyToActivate(
-                Set.of("control-panel"), Set.of(ItemType.LAB_KEY), Set.of()).isEmpty());
+        assertEquals(List.of("lab-power"), StageProgression.laboratory().readyToActivate(
+                Set.of("control-panel"), Set.of(ItemType.LAB_KEY), Set.of()).stream()
+                .map(MissionStage::id).toList());
 
         final List<MissionStage> finalStage = StageProgression.laboratory()
                 .readyToActivate(Set.of("chest", "control-panel"), Set.of(ItemType.LAB_KEY), Set.of());
-        assertEquals(List.of("exit"), finalStage.stream().map(MissionStage::id).toList());
+        assertEquals(List.of("exit", "lab-power"), finalStage.stream().map(MissionStage::id).toList());
         assertTrue(finalStage.get(0).unlocksExit());
     }
 

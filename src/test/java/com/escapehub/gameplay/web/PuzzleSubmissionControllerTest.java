@@ -138,6 +138,32 @@ class PuzzleSubmissionControllerTest {
     }
 
     @Test
+    void configuredLaboratoryExitRequiresFindingsFromBothRoutes() throws Exception {
+        mockMvc.perform(post(answerPath(session.id(), "chest")).with(user("alice")).with(csrf())
+                        .param("answer", "483920"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        assertFalse(sharedState.snapshot(session.id(), "alice").exitUnlocked());
+
+        mockMvc.perform(post(actionPath(session.id(), "control-panel", "switch-on"))
+                        .with(user("alice")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(post(actionPath(session.id(), "control-panel", "turn-valve"))
+                        .with(user("bob")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(post(actionPath(session.id(), "control-panel", "inspect"))
+                        .with(user("alice")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        final GameState finalState = sharedState.snapshot(session.id(), "bob");
+        assertTrue(finalState.completedPuzzleIds().containsAll(java.util.Set.of("chest", "control-panel")));
+        assertTrue(finalState.exitUnlocked());
+    }
+
+    @Test
     void wrongAnswerIsRejectedWithFeedbackAndNothingIsBroadcast() throws Exception {
         final List<SharedStateUpdate> stream = new ArrayList<>();
         channel.subscribe(session.id(), stream::add);

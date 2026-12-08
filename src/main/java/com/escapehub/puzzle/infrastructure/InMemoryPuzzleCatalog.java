@@ -22,7 +22,7 @@ public class InMemoryPuzzleCatalog implements PuzzleCatalog {
                     "control-panel",
                     "Πίνακας ελέγχου εργαστηρίου",
                     "Επανέφερε την τροφοδοσία του εργαστηρίου εκτελώντας τις σωστές ενέργειες στη σειρά.",
-                    List.of("switch-on", "turn-valve", "inspect"), 2, false, "power"));
+                    "", List.of("switch-on", "turn-valve", "inspect"), 2, false, "power"));
 
     private final List<PuzzleDefinition> puzzles;
 

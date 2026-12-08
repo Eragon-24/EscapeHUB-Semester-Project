@@ -80,6 +80,7 @@ escapehub:
           - id: exit
             required-puzzle-ids:
               - chest
+              - control-panel
             required-items:
               - LAB_KEY
             unlocks-exit: true
