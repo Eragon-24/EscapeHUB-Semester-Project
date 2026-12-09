@@ -13,6 +13,7 @@ import com.escapehub.gameplay.application.SubmitPuzzleActionService;
 import com.escapehub.gameplay.application.SubmitPuzzleAnswerService;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
+import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
@@ -64,7 +65,7 @@ final class ScenarioStack {
                 sessions, participants, new InMemoryGameRepository(), missionRuns, channel, Clock.systemUTC());
         sharedState = new SharedStateService(
                 sessions, participants, gameStates, List.of(), new RoomItemCatalog(List.of("lab-notebook")));
-        routes = new BranchRouteService(sessions, sharedState, gameStates);
+        routes = new BranchRouteService(sessions, sharedState, gameStates, RouteMap.laboratory());
         missions = new MissionCompletionService(sessions, sharedState, gameStates, missionRuns);
         final InMemoryPuzzleCatalog catalog = new InMemoryPuzzleCatalog(new PuzzleCatalogProperties(List.of(
                 new PuzzleCatalogProperties.DynamicPuzzle(EXTERNAL_PUZZLE, "External record", "Find the number"))));

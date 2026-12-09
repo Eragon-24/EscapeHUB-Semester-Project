@@ -9,6 +9,7 @@ import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.GameStatus;
 import com.escapehub.gameplay.domain.ItemInteractionRule;
 import com.escapehub.gameplay.domain.ItemType;
+import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
