@@ -277,6 +277,23 @@ class MissionRunServiceTest {
         assertTrue(restartedGames.findByMissionRunId(run.id()).isPresent());
     }
 
+    @Test
+    void onlyParticipantsCanResumeAMissionRun() {
+        sharedState.snapshot(session.id(), "alice");
+
+        assertThrows(AccessDeniedException.class, () -> runs.resumeRun(session.id(), "mallory"));
+    }
+
+    @Test
+    void saveAndResumeRequireSnapshotRepositories() {
+        final MissionRunService lifecycleOnly = new MissionRunService(
+                sessions, sharedState, missionRuns, clock);
+
+        assertThrows(IllegalStateException.class, () -> lifecycleOnly.saveRun(session.id(), "alice"));
+        sharedState.snapshot(session.id(), "alice");
+        assertThrows(IllegalStateException.class, () -> lifecycleOnly.resumeRun(session.id(), "alice"));
+    }
+
     private static final class RestartableGameRepository implements GameRepository {
 
         private final Map<UUID, GameState> storage;

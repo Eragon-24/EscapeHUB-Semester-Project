@@ -73,6 +73,14 @@ class InMemoryMissionCatalogTest {
     }
 
     @Test
+    void rejectsInvalidMissionIds() {
+        assertThrows(IllegalArgumentException.class,
+                () -> createCatalog(
+                        List.of(mission("Bad Id", "laboratory-room", List.of("chest"), List.of())),
+                        Set.of("chest")));
+    }
+
+    @Test
     void rejectsMissingInitialRoom() {
         final MissionCatalogProperties.Mission invalid = new MissionCatalogProperties.Mission(
                 "laboratory",
