@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestBody;
 
 @RestController
 public class GameStateController {
@@ -25,6 +26,20 @@ public class GameStateController {
     @PostMapping("/game-sessions/{joinCode}/game")
     public GameState enterGame(@PathVariable final String joinCode, final Principal principal) {
         return gameStateService.enterGame(joinCode, requireUser(principal));
+    }
+
+    @PostMapping("/game-sessions/{joinCode}/game/room")
+    public GameState changeRoom(
+            @PathVariable final String joinCode,
+            @RequestBody final ChangeRoomRequest request,
+            final Principal principal) {
+        return gameStateService.changeRoom(
+                joinCode,
+                requireUser(principal),
+                request.roomId());
+    }
+
+    public record ChangeRoomRequest(String roomId) {
     }
 
     @GetMapping("/game-sessions/{joinCode}/game")
