@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -178,8 +179,14 @@ public class JournalService {
     }
 
     private MissionRun activeRun(final GameSession session) {
-        return missionRuns.findActiveBySessionId(session.id())
-                .orElseGet(() -> missionRuns.save(MissionRun.first(session.id(), session.id(), Instant.now())));
+        return missionRuns.findActiveBySessionId(session.id()).orElseGet(() -> {
+            try {
+                return missionRuns.save(MissionRun.first(session.id(), session.id(), Instant.now()));
+            } catch (final DataAccessException | IllegalArgumentException exception) {
+                // Another player of the same team created the first run at the same moment: use that one.
+                return missionRuns.findActiveBySessionId(session.id()).orElseThrow(() -> exception);
+            }
+        });
     }
 
     private GameSession findSession(final String joinCode) {
