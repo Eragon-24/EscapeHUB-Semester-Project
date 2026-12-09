@@ -6,7 +6,7 @@ import com.escapehub.gameplay.application.SharedStateService;
 import com.escapehub.gameplay.application.SubmitPuzzleActionService;
 import com.escapehub.gameplay.application.SubmitPuzzleAnswerService;
 import com.escapehub.gameplay.domain.GameState;
-import com.escapehub.puzzle.application.PuzzleCatalog;
+import com.escapehub.puzzle.application.RoomPuzzleResolver;
 import com.escapehub.puzzle.application.PuzzleFactUnavailableException;
 import com.escapehub.puzzle.application.PuzzlePromptService;
 
@@ -37,7 +37,7 @@ public class PuzzleSubmissionController {
     private final SubmitPuzzleAnswerService submitService;
     private final SubmitPuzzleActionService actionService;
     private final SharedStateService sharedState;
-    private final PuzzleCatalog catalog;
+    private final RoomPuzzleResolver roomPuzzleResolver;
     private final PuzzlePromptService prompts;
 
     /**
@@ -45,18 +45,18 @@ public class PuzzleSubmissionController {
      *
      * @param submitService the answer submission use case
      * @param sharedState   used to check that the user takes part in the session
-     * @param catalog       the configured puzzles
+     * @param roomPuzzleResolver resolves puzzles available in the current room
      */
     public PuzzleSubmissionController(
             final SubmitPuzzleAnswerService submitService,
             final SubmitPuzzleActionService actionService,
             final SharedStateService sharedState,
-            final PuzzleCatalog catalog,
+            final RoomPuzzleResolver roomPuzzleResolver,
             final PuzzlePromptService prompts) {
         this.submitService = submitService;
         this.actionService = actionService;
         this.sharedState = sharedState;
-        this.catalog = catalog;
+        this.roomPuzzleResolver = roomPuzzleResolver;
         this.prompts = prompts;
     }
 
@@ -71,7 +71,7 @@ public class PuzzleSubmissionController {
     public List<PuzzleView> puzzles(@PathVariable final UUID sessionId, final Principal principal) {
         sharedState.requireParticipant(sessionId, principal.getName());
         final GameState execution = sharedState.snapshot(sessionId, principal.getName());
-        return catalog.findAll().stream()
+        return roomPuzzleResolver.findFor(execution).stream()
                 .map(p -> {
                     return new PuzzleView(
                             p.id(),

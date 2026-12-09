@@ -1,14 +1,17 @@
+
 package com.escapehub.puzzle.infrastructure;
 
 import com.escapehub.puzzle.application.PuzzleCatalog;
 import com.escapehub.puzzle.domain.PuzzleDefinition;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-/** Puzzle definitions for the demo, including an ordered action puzzle. */
+/** Puzzle definitions for the demo, including configured static and dynamic puzzles. */
 @Component
 public class InMemoryPuzzleCatalog implements PuzzleCatalog {
 
@@ -31,18 +34,38 @@ public class InMemoryPuzzleCatalog implements PuzzleCatalog {
         this(new PuzzleCatalogProperties(List.of()));
     }
 
-    /** Loads optional dynamic puzzles from configuration alongside the stable demo puzzles. */
+    /** Loads configured static and dynamic puzzles alongside the stable demo puzzles. */
     @Autowired
     public InMemoryPuzzleCatalog(final PuzzleCatalogProperties properties) {
         final List<PuzzleDefinition> definitions = new ArrayList<>(BASE_PUZZLES);
+        final Set<String> puzzleIds = new HashSet<>();
+
+        for (final PuzzleDefinition puzzle : definitions) {
+            puzzleIds.add(puzzle.id());
+        }
+
+        for (final PuzzleCatalogProperties.StaticPuzzle configured : properties.staticPuzzles()) {
+            addUnique(puzzleIds, configured.id());
+            definitions.add(new PuzzleDefinition(
+                    configured.id(),
+                    configured.title(),
+                    configured.prompt(),
+                    configured.solution()));
+        }
+
         for (final PuzzleCatalogProperties.DynamicPuzzle configured : properties.dynamic()) {
-            if (definitions.stream().anyMatch(puzzle -> puzzle.id().equals(configured.id()))) {
-                throw new IllegalArgumentException("Puzzle id is already configured: " + configured.id());
-            }
+            addUnique(puzzleIds, configured.id());
             definitions.add(PuzzleDefinition.dynamicAnswerPuzzle(
                     configured.id(), configured.title(), configured.prompt(), 1));
         }
+
         puzzles = List.copyOf(definitions);
+    }
+
+    private static void addUnique(final Set<String> puzzleIds, final String id) {
+        if (!puzzleIds.add(id)) {
+            throw new IllegalArgumentException("Puzzle id is already configured: " + id);
+        }
     }
 
     @Override
