@@ -46,6 +46,16 @@ class PuzzleDefinitionTest {
     }
 
     @Test
+    void puzzleAnswerModesCannotBeCombined() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new PuzzleDefinition("panel", "Panel", "Prompt", "answer", java.util.List.of("inspect"), 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> new PuzzleDefinition("dynamic", "Dynamic", "Prompt", "answer", java.util.List.of(), 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> new PuzzleDefinition("dynamic", "Dynamic", "Prompt", "", java.util.List.of("inspect"), 1, true));
+    }
+
+    @Test
     void dynamicAnswerPuzzleIsExplicitlyMarked() {
         final PuzzleDefinition puzzle = PuzzleDefinition.dynamicAnswerPuzzle(
                 "external-record", "External record", "Find its atomic number", 1);

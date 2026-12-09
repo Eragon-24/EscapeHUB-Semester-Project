@@ -140,21 +140,22 @@ Feature modules are organized into `web`, `application`, `domain` and `infrastru
 
 ## Build and tests
 
-Use Maven from IntelliJ's Maven tool window, or from a terminal with Maven installed:
+Run the Maven Wrapper from the repository root:
 
-```bash
-mvn clean verify
+```powershell
+.\mvnw.cmd test
+.\mvnw.cmd verify
 ```
 
 The verification lifecycle runs tests and Checkstyle. The Checkstyle engine is explicitly pinned to a Java 25-compatible release.
 
-When the puzzle/gameplay rules and their test suite have been implemented, run mutation testing with:
+Mutation testing is scoped to the puzzle, gameplay, mission-catalog and evidence packages. Run it with:
 
-```bash
-mvn -Pmutation-testing test-compile org.pitest:pitest-maven:mutationCoverage
+```powershell
+.\mvnw.cmd -Pmutation-testing test-compile org.pitest:pitest-maven:mutationCoverage
 ```
 
-The HTML report is written under `target/pit-reports/`. Mutation testing is intentionally not part of the default build.
+The HTML report is written under `target/pit-reports/`. See the [US-046 mutation testing report](docs/testing/US-046-MUTATION-TESTING.md) for scope and results. On Windows, PIT's forked test process may fail to load classes when the checkout path contains non-ASCII characters; the report records the workaround used here. Mutation testing is intentionally not part of the default build.
 
 ## Important implementation notes
 
@@ -172,4 +173,5 @@ The HTML report is written under `target/pit-reports/`. Mutation testing is inte
 - [US-034 external API reliability](docs/integrations/US-034-EXTERNAL-API-RELIABILITY.md)
 - [US-032 Wikidata integration](docs/integrations/US-032-WIKIDATA.md)
 - [US-035 external data snapshots](docs/integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md)
+- [US-046 mutation testing](docs/testing/US-046-MUTATION-TESTING.md)
 - [Contribution workflow](CONTRIBUTING.md)
