@@ -192,9 +192,13 @@ class GameStateServiceTest {
         final List<SharedStateUpdate> received = new ArrayList<>();
         updateChannel.subscribe(session.id(), received::add);
 
-        gameService.changeRoom(session.joinCode(), "alice", "vault");
-        gameService.updateAttribute(session.joinCode(), "alice", "doorOpen", "true");
+        final GameState roomChanged =
+                gameService.changeRoom(session.joinCode(), "alice", "vault");
+        final GameState attributeUpdated =
+                gameService.updateAttribute(session.joinCode(), "alice", "doorOpen", "true");
 
+        assertEquals("vault", roomChanged.currentRoomId());
+        assertEquals("true", attributeUpdated.attributes().get("doorOpen"));
         assertEquals(2, received.size());
         assertEquals("game.currentRoomId", received.get(0).key());
         assertEquals("vault", received.get(0).value());

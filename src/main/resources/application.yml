@@ -76,6 +76,22 @@ escapehub:
               - control-panel
               - element-record
               - archive-record
+
+          - id: demo-room-one
+            name: Demo Room One
+            description: A temporary room for testing configurable mission content.
+            items:
+              demo-terminal: Demo Terminal
+            puzzle-ids:
+              - demo-room-one-lock
+
+          - id: demo-room-two
+            name: Demo Room Two
+            description: A second temporary room for testing independent puzzle content.
+            items:
+              demo-crate: Demo Crate
+            puzzle-ids:
+              - demo-room-two-lock
         stages:
           - id: exit
             required-puzzle-ids:
@@ -151,6 +167,16 @@ escapehub:
                     - chest
 
   puzzles:
+    static-puzzles:
+      - id: demo-room-one-lock
+        title: Demo Room One Lock
+        prompt: Enter the temporary access code.
+        solution: "1234"
+      - id: demo-room-two-lock
+        title: Demo Room Two Lock
+        prompt: Enter the temporary security code.
+        solution: "5678"
+
     dynamic:
       - id: element-record
         title: Laboratory data lock

@@ -176,11 +176,42 @@ public class GameStateService {
         final Game game = requireGame(joinCode, username);
         synchronized (game) {
             requireInProgress(game);
-            game.changeRoom(roomId);
+
+            if (roomId == null || roomId.isBlank()) {
+                throw new IllegalArgumentException("Room id must not be blank");
+            }
+
+            final String requestedRoomId = roomId.trim();
+            validateRoomForMission(game, requestedRoomId);
+
+            game.changeRoom(requestedRoomId);
             gameRepository.save(game);
+
             final GameState snapshot = game.snapshot();
             publishUpdate(snapshot, username, CURRENT_ROOM_KEY, snapshot.currentRoomId());
             return snapshot;
+        }
+    }
+
+    private void validateRoomForMission(final Game game, final String roomId) {
+        if (missionCatalog == null) {
+            return;
+        }
+
+        final MissionRun run = missionRuns.findById(game.snapshot().missionRunId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Mission run not found"));
+
+        final MissionDefinition mission = missionCatalog.findById(run.missionId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Mission not found: " + run.missionId()));
+
+        final boolean roomExists = mission.rooms().stream()
+                .anyMatch(room -> room.id().equals(roomId));
+
+        if (!roomExists) {
+            throw new IllegalArgumentException(
+                    "Room does not belong to the active mission: " + roomId);
         }
     }
 

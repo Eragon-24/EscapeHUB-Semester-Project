@@ -68,6 +68,7 @@ class CommonPuzzleProgressServiceTest {
 
         CommonPuzzleProgressView progress = service.getCommonProgress(session.id(), "player2");
         assertEquals(1, progress.solvedCount());
+        assertEquals(1, progress.remainingCount());
         assertEquals(50, progress.completionPercentage());
         assertEquals("chest", progress.puzzles().get(0).puzzleId());
         assertEquals("Σεντούκι", progress.puzzles().get(0).title());
