@@ -1,8 +1,10 @@
 
 package com.escapehub.mission.infrastructure;
 
+import com.escapehub.gameplay.domain.BranchRoute;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.MissionStage;
+import com.escapehub.gameplay.domain.RouteDiscovery;
 import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.mission.application.MissionCatalog;
 import com.escapehub.mission.domain.MissionDefinition;
@@ -23,7 +25,6 @@ import org.springframework.stereotype.Component;
 public class InMemoryMissionCatalog implements MissionCatalog {
 
     private static final Pattern ID = Pattern.compile("[a-z0-9-]{1,32}");
-    private static final RouteMap ROUTE_MAP = RouteMap.laboratory();
 
     private final Map<String, MissionDefinition> missions;
 
@@ -109,7 +110,41 @@ public class InMemoryMissionCatalog implements MissionCatalog {
                 configured.name(),
                 configured.initialRoomId(),
                 rooms,
-                stages);
+                stages,
+                convertRouteMap(configured.routeMap()));
+    }
+
+    private RouteMap convertRouteMap(final MissionCatalogProperties.RouteConfiguration configured) {
+        if (configured == null || configured.routes() == null
+                || configured.objectiveDiscoveryIds() == null) {
+            throw new IllegalArgumentException("Mission route configuration must not be null");
+        }
+
+        final List<BranchRoute> routes = new ArrayList<>();
+        for (final MissionCatalogProperties.Route route : configured.routes()) {
+            if (route == null || route.discoveries() == null) {
+                throw new IllegalArgumentException("Route and discoveries must not be null");
+            }
+
+            final List<RouteDiscovery> discoveries = new ArrayList<>();
+            for (final MissionCatalogProperties.Discovery discovery : route.discoveries()) {
+                if (discovery == null || discovery.requiredDiscoveryIds() == null
+                        || discovery.requiredPuzzleIds() == null) {
+                    throw new IllegalArgumentException("Discovery requirements must not be null");
+                }
+
+                discoveries.add(new RouteDiscovery(
+                        discovery.id(),
+                        discovery.title(),
+                        discovery.finding(),
+                        discovery.lockedHint(),
+                        Set.copyOf(discovery.requiredDiscoveryIds()),
+                        Set.copyOf(discovery.requiredPuzzleIds())));
+            }
+            routes.add(new BranchRoute(route.id(), route.title(), discoveries));
+        }
+
+        return new RouteMap(routes, Set.copyOf(configured.objectiveDiscoveryIds()));
     }
 
     private void validate(final MissionDefinition mission, final PuzzleCatalog puzzles) {
@@ -178,7 +213,7 @@ public class InMemoryMissionCatalog implements MissionCatalog {
                 final PuzzleDefinition puzzle = puzzles.findById(puzzleId)
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "Unknown puzzle '" + puzzleId + "' in room: " + room.id()));
-                if (!"main".equals(puzzle.routeId()) && ROUTE_MAP.routes().stream()
+                if (!"main".equals(puzzle.routeId()) && mission.routeMap().routes().stream()
                         .noneMatch(route -> route.id().equals(puzzle.routeId()))) {
                     throw new IllegalArgumentException(
                             "Unknown route '" + puzzle.routeId() + "' for puzzle: " + puzzleId);
@@ -192,6 +227,18 @@ public class InMemoryMissionCatalog implements MissionCatalog {
             throw new IllegalArgumentException(
                     "Initial room '" + mission.initialRoomId()
                             + "' does not exist in mission: " + mission.id());
+        }
+
+        for (final BranchRoute route : mission.routeMap().routes()) {
+            for (final RouteDiscovery discovery : route.discoveries()) {
+                for (final String puzzleId : discovery.requiredPuzzleIds()) {
+                    if (!validId(puzzleId) || !missionPuzzleIds.contains(puzzleId)) {
+                        throw new IllegalArgumentException(
+                                "Discovery '" + discovery.id() + "' references puzzle '" + puzzleId
+                                        + "' which is not present in mission: " + mission.id());
+                    }
+                }
+            }
         }
 
         final Set<String> stageIds = new HashSet<>();
@@ -244,7 +291,7 @@ public class InMemoryMissionCatalog implements MissionCatalog {
                                     + "' in stage: " + stage.id());
                 }
 
-                final String routeId = ROUTE_MAP.routeIdForDiscovery(discoveryId)
+                final String routeId = mission.routeMap().routeIdForDiscovery(discoveryId)
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "Unknown required discovery '" + discoveryId
                                         + "' in stage: " + stage.id()));

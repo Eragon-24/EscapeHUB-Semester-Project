@@ -92,7 +92,7 @@ docker compose down -v
 
 ## Branch routes (US-036)
 
-The laboratory mission has three routes. Every route can be started at any time; its second discovery needs progress made elsewhere, and the final objective needs the last discovery of all three.
+The laboratory mission configures three routes. Every route can be started at any time; its second discovery needs progress made elsewhere, and the final objective needs the last discovery of all three. Routes, discoveries, their requirements, and objective discovery IDs live under `escapehub.missions.definitions[].route-map` in `application.yml`. New missions can define their own route maps there without changes to the gameplay code.
 
 | Route | First discovery (always open) | Second discovery | Needs |
 |---|---|---|---|
@@ -101,7 +101,7 @@ The laboratory mission has three routes. Every route can be started at any time;
 | `power` | `power-fuse-box` | `power-security-log` | `power-fuse-box`, solved `chest` puzzle |
 
 - Discoveries are stored in the game of the active mission run (`progress.routes.*` attributes), so a new run starts empty and earlier runs keep theirs. No new database migration is needed.
-- Puzzle route IDs must match one of the route IDs listed above; the chest is associated with `archive`, not a separate `cabinet` route.
+- Puzzle route IDs and stage discovery requirements are validated against that mission's configured route map; the chest is associated with `archive`, not a separate `cabinet` route.
 - Only the server records them: the generic shared-state endpoint refuses `progress.*` keys, a locked discovery is answered with `409` and changes nothing, and non-participants get `403`.
 - The finding of a discovery is sent to the players only after it is made.
 - The exit requires `archive-drawer` and `power-security-log`, which belong to different routes; the separate US-036 final objective still requires its configured discoveries from all three routes.

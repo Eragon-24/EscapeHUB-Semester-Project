@@ -5,6 +5,8 @@ import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.RouteDiscovery;
 import com.escapehub.gameplay.domain.RouteMap;
+import com.escapehub.mission.application.MissionCatalog;
+import com.escapehub.mission.domain.MissionDefinition;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -22,31 +24,47 @@ public class BranchRouteService {
     private final GameSessionRepository sessions;
     private final SharedStateService sharedState;
     private final GameStateService gameStates;
-    private final RouteMap routeMap;
+    private final MissionRunRepository missionRuns;
+    private final MissionCatalog missionCatalog;
+    private final RouteMap routeMapOverride;
 
     /**
-     * Creates the service with the routes of the laboratory mission.
+     * Creates the service with the routes configured for each active mission.
      */
     @Autowired
     public BranchRouteService(
             final GameSessionRepository sessions,
             final SharedStateService sharedState,
-            final GameStateService gameStates) {
-        this(sessions, sharedState, gameStates, RouteMap.laboratory());
+            final GameStateService gameStates,
+            final MissionRunRepository missionRuns,
+            final MissionCatalog missionCatalog) {
+        this(sessions, sharedState, gameStates, missionRuns, missionCatalog, null);
     }
 
     /**
-     * Creates the service with the routes of a specific mission.
+     * Creates the service with an explicit route map, primarily for isolated tests.
      */
     public BranchRouteService(
             final GameSessionRepository sessions,
             final SharedStateService sharedState,
             final GameStateService gameStates,
             final RouteMap routeMap) {
+        this(sessions, sharedState, gameStates, null, null, routeMap);
+    }
+
+    private BranchRouteService(
+            final GameSessionRepository sessions,
+            final SharedStateService sharedState,
+            final GameStateService gameStates,
+            final MissionRunRepository missionRuns,
+            final MissionCatalog missionCatalog,
+            final RouteMap routeMapOverride) {
         this.sessions = sessions;
         this.sharedState = sharedState;
         this.gameStates = gameStates;
-        this.routeMap = routeMap;
+        this.missionRuns = missionRuns;
+        this.missionCatalog = missionCatalog;
+        this.routeMapOverride = routeMapOverride;
     }
 
     /**
@@ -59,9 +77,10 @@ public class BranchRouteService {
      */
     public RoutesView view(final UUID sessionId, final String username) {
         final GameState state = sharedState.snapshot(sessionId, username);
+        final RouteMap routeMap = routeMapFor(sessionId);
         final Set<String> discovered = routeMap.discoveredIn(state.attributes());
         final List<RouteView> routes = routeMap.routes().stream()
-                .map(route -> routeView(route, discovered, state.completedPuzzleIds()))
+                .map(route -> routeView(route, routeMap, discovered, state.completedPuzzleIds()))
                 .toList();
         return new RoutesView(
                 routes,
@@ -85,24 +104,31 @@ public class BranchRouteService {
     public DiscoveryResult explore(
             final UUID sessionId, final String username, final String routeId, final String discoveryId) {
         sharedState.requireParticipant(sessionId, username);
+        // snapshot() also initializes the game and its active mission run when needed
+        sharedState.snapshot(sessionId, username);
+        final RouteMap routeMap = routeMapFor(sessionId);
         final RouteDiscovery discovery = routeMap.find(routeId, discoveryId)
                 .orElseThrow(() -> new NoSuchElementException("Η ανακάλυψη δεν βρέθηκε σε αυτή τη διαδρομή."));
-        // snapshot() also initializes the game of the session when needed
-        sharedState.snapshot(sessionId, username);
         final GameSession session = sessions.findById(sessionId)
                 .orElseThrow(() -> new NoSuchElementException("Η συνεδρία δεν βρέθηκε."));
         return gameStates.discover(session.joinCode(), username.trim(), routeMap, discovery);
     }
 
     private RouteView routeView(
-            final BranchRoute route, final Set<String> discovered, final Set<String> completedPuzzleIds) {
+            final BranchRoute route,
+            final RouteMap routeMap,
+            final Set<String> discovered,
+            final Set<String> completedPuzzleIds) {
         return new RouteView(route.id(), route.title(), route.discoveries().stream()
-                .map(discovery -> discoveryView(discovery, discovered, completedPuzzleIds))
+                .map(discovery -> discoveryView(routeMap, discovery, discovered, completedPuzzleIds))
                 .toList());
     }
 
     private DiscoveryView discoveryView(
-            final RouteDiscovery discovery, final Set<String> discovered, final Set<String> completedPuzzleIds) {
+            final RouteMap routeMap,
+            final RouteDiscovery discovery,
+            final Set<String> discovered,
+            final Set<String> completedPuzzleIds) {
         if (discovered.contains(discovery.id())) {
             return new DiscoveryView(discovery.id(), discovery.title(), DiscoveryState.DISCOVERED,
                     discovery.finding());
@@ -111,6 +137,18 @@ public class BranchRouteService {
             return new DiscoveryView(discovery.id(), discovery.title(), DiscoveryState.AVAILABLE, "");
         }
         return new DiscoveryView(discovery.id(), discovery.title(), DiscoveryState.LOCKED, discovery.lockedHint());
+    }
+
+    private RouteMap routeMapFor(final UUID sessionId) {
+        if (routeMapOverride != null) {
+            return routeMapOverride;
+        }
+
+        final MissionRun run = missionRuns.findActiveBySessionId(sessionId)
+                .orElseThrow(() -> new IllegalStateException("Η συνεδρία δεν έχει ενεργή αποστολή."));
+        final MissionDefinition mission = missionCatalog.findById(run.missionId())
+                .orElseThrow(() -> new IllegalStateException("Η αποστολή δεν βρέθηκε: " + run.missionId()));
+        return mission.routeMap();
     }
 
     /** How a discovery looks to the team. */

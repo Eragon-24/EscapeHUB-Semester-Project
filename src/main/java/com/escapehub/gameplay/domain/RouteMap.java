@@ -35,11 +35,21 @@ public final class RouteMap {
      * @param objectiveDiscoveryIds discoveries needed for the final objective
      */
     public RouteMap(final List<BranchRoute> routes, final Set<String> objectiveDiscoveryIds) {
-        if (routes == null || objectiveDiscoveryIds == null || objectiveDiscoveryIds.isEmpty()) {
-            throw new IllegalArgumentException("Routes and objective requirements must be provided");
+        if (routes == null || objectiveDiscoveryIds == null) {
+            throw new IllegalArgumentException("Routes and objective requirements must not be null");
+        }
+        if (routes.isEmpty() && !objectiveDiscoveryIds.isEmpty()) {
+            throw new IllegalArgumentException("An objective requires at least one route");
         }
         if (routes.stream().map(BranchRoute::id).distinct().count() != routes.size()) {
             throw new IllegalArgumentException("Route ids must be unique");
+        }
+        final List<String> discoveryIds = routes.stream()
+                .flatMap(route -> route.discoveries().stream())
+                .map(RouteDiscovery::id)
+                .toList();
+        if (discoveryIds.stream().distinct().count() != discoveryIds.size()) {
+            throw new IllegalArgumentException("Discovery ids must be unique across routes");
         }
         this.routes = List.copyOf(routes);
         this.objectiveDiscoveryIds = Set.copyOf(objectiveDiscoveryIds);

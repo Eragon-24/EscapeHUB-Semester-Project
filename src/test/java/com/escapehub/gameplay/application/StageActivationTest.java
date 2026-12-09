@@ -9,6 +9,7 @@ import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.MissionStage;
+import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.domain.StageProgression;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
@@ -193,7 +194,8 @@ class StageActivationTest {
         assertEquals(Set.of("lab-power"), state().activeStageIds());
         assertFalse(state().exitUnlocked());
 
-        final BranchRouteService routes = new BranchRouteService(sessions, sharedState, gameStates);
+        final BranchRouteService routes = new BranchRouteService(
+                sessions, sharedState, gameStates, RouteMap.laboratory());
         routes.explore(session.id(), "alice", "archive", "archive-logbook");
         routes.explore(session.id(), "alice", "chemistry", "chemistry-residue");
         routes.explore(session.id(), "alice", "archive", "archive-drawer");

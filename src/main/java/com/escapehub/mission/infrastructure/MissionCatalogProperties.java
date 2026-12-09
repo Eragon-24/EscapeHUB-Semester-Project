@@ -23,11 +23,48 @@ public record MissionCatalogProperties(List<Mission> definitions) {
             String name,
             String initialRoomId,
             List<Room> rooms,
-            List<Stage> stages) {
+            List<Stage> stages,
+            RouteConfiguration routeMap) {
 
         public Mission {
             rooms = rooms == null ? List.of() : List.copyOf(rooms);
             stages = stages == null ? List.of() : List.copyOf(stages);
+            routeMap = routeMap == null ? new RouteConfiguration(List.of(), List.of()) : routeMap;
+        }
+    }
+
+    /** Route and final-objective configuration belonging to one mission. */
+    public record RouteConfiguration(List<Route> routes, List<String> objectiveDiscoveryIds) {
+
+        public RouteConfiguration {
+            routes = routes == null ? List.of() : List.copyOf(routes);
+            objectiveDiscoveryIds = objectiveDiscoveryIds == null
+                    ? List.of() : List.copyOf(objectiveDiscoveryIds);
+        }
+    }
+
+    /** Configuration of a branch route. */
+    public record Route(String id, String title, List<Discovery> discoveries) {
+
+        public Route {
+            discoveries = discoveries == null ? List.of() : List.copyOf(discoveries);
+        }
+    }
+
+    /** Configuration of a route discovery. */
+    public record Discovery(
+            String id,
+            String title,
+            String finding,
+            String lockedHint,
+            List<String> requiredDiscoveryIds,
+            List<String> requiredPuzzleIds) {
+
+        public Discovery {
+            requiredDiscoveryIds = requiredDiscoveryIds == null
+                    ? List.of() : List.copyOf(requiredDiscoveryIds);
+            requiredPuzzleIds = requiredPuzzleIds == null
+                    ? List.of() : List.copyOf(requiredPuzzleIds);
         }
     }
 

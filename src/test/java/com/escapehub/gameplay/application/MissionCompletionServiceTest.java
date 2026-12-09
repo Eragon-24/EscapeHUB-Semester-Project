@@ -86,7 +86,7 @@ class MissionCompletionServiceTest {
                 sessions, participants, gameStates, List.of(), new RoomItemCatalog(List.of("lab-notebook")));
         puzzleActions = new SubmitPuzzleActionService(
                 sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
-        routes = new BranchRouteService(sessions, sharedState, gameStates);
+        routes = new BranchRouteService(sessions, sharedState, gameStates, RouteMap.laboratory());
         missions = new MissionCompletionService(sessions, sharedState, gameStates, missionRuns);
         session = new CreateGameSessionService(sessions).createSession("alice");
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
