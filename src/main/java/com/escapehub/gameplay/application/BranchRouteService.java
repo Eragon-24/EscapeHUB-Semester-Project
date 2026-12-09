@@ -3,6 +3,7 @@ package com.escapehub.gameplay.application;
 import com.escapehub.gameplay.domain.BranchRoute;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
+import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.domain.RouteDiscovery;
 import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.mission.application.MissionCatalog;
