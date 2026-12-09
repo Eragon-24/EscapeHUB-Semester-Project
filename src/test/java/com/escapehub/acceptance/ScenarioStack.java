@@ -92,6 +92,12 @@ final class ScenarioStack {
         return session;
     }
 
+    void solveControlPanel(final GameSession session) {
+        actions.submit(session.id(), "alice", "control-panel", "switch-on");
+        actions.submit(session.id(), "bob", "control-panel", "turn-valve");
+        actions.submit(session.id(), "alice", "control-panel", "inspect");
+    }
+
     GameState state(final GameSession session) {
         return sharedState.snapshot(session.id(), "alice");
     }

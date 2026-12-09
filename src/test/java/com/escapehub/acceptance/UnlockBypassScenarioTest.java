@@ -67,6 +67,25 @@ class UnlockBypassScenarioTest {
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"));
     }
 
+    private void solveControlPanel() throws Exception {
+        mockMvc.perform(post(base + "/puzzles/control-panel/actions/switch-on")
+                        .with(user("bypass_alice")).with(csrf()))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(base + "/puzzles/control-panel/actions/turn-valve")
+                        .with(user("bypass_bob")).with(csrf()))
+                .andExpect(status().isOk());
+        mockMvc.perform(post(base + "/puzzles/control-panel/actions/inspect")
+                        .with(user("bypass_alice")).with(csrf()))
+                .andExpect(status().isOk());
+    }
+
+    private void explore(final String player, final String route, final String discovery) throws Exception {
+        mockMvc.perform(post(base + "/routes/" + route + "/discoveries/" + discovery)
+                        .with(user(player)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DISCOVERED"));
+    }
+
     @Test
     void completingTheMissionDirectlyBeforeAnythingWasDoneIsRefused() throws Exception {
         mockMvc.perform(post(base + "/mission/complete").with(user("bypass_alice")).with(csrf()))
@@ -115,14 +134,26 @@ class UnlockBypassScenarioTest {
     }
 
     @Test
-    void theUnlockedExitAloneIsNotEnoughToCompleteTheMission() throws Exception {
+    void unlockingTheExitWithoutTheFinalObjectiveDoesNotCompleteTheMission() throws Exception {
         mockMvc.perform(post(base + "/puzzles/chest/answer").with(user("bypass_alice")).with(csrf())
                         .param("answer", ScenarioStack.CHEST_CODE))
                 .andExpect(jsonPath("$.status").value("ACCEPTED"));
 
+        explore("bypass_alice", "archive", "archive-logbook");
+        explore("bypass_bob", "chemistry", "chemistry-residue");
+        explore("bypass_alice", "power", "power-fuse-box");
+        explore("bypass_bob", "archive", "archive-drawer");
+        explore("bypass_alice", "power", "power-security-log");
+        solveControlPanel();
+
+        mockMvc.perform(get("/game-sessions/" + session.joinCode() + "/game").with(user("bypass_bob")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exitUnlocked").value(true));
+
         mockMvc.perform(post(base + "/mission/complete").with(user("bypass_bob")).with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.outcome").value("REQUIREMENTS_NOT_MET"))
+                .andExpect(jsonPath("$.mission.missingRequirements.length()").value(1))
                 .andExpect(jsonPath("$.mission.missingRequirements[0]").value("FINAL_OBJECTIVE"));
         mockMvc.perform(get(base + "/mission").with(user("bypass_bob")))
                 .andExpect(jsonPath("$.status").value("IN_PROGRESS"));

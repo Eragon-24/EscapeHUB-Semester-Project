@@ -64,23 +64,30 @@ class MissionStateTransitionsScenarioTest {
         assertTrue(state.activeStageIds().isEmpty());
         assertEquals(List.of("EXIT_UNLOCKED", "FINAL_OBJECTIVE"), missing());
 
-        // solving the chest unlocks the exit stage
+        // the chest provides the key, but the exit still needs the control panel and route findings
         assertEquals("ACCEPTED", stack.answers.submit(session.id(), "bob", "chest", ScenarioStack.CHEST_CODE)
                 .status().name());
         state = stack.state(session);
-        assertEquals(Set.of("exit"), state.activeStageIds());
-        assertTrue(state.exitUnlocked());
-        assertEquals(List.of("FINAL_OBJECTIVE"), missing());
+        assertTrue(state.activeStageIds().isEmpty());
+        assertFalse(state.exitUnlocked());
+        assertEquals(List.of("EXIT_UNLOCKED", "FINAL_OBJECTIVE"), missing());
         assertEquals(MissionCompletionResult.Status.REQUIREMENTS_NOT_MET,
                 stack.missions.complete(session.id(), "alice").outcome());
 
-        // the second discoveries complete the final objective
+        // route findings complete the objective, but the exit remains locked until the control panel is solved
         explore("bob", "archive-drawer");
         explore("alice", "chemistry-formula");
-        assertEquals(List.of("FINAL_OBJECTIVE"), missing());
+        assertEquals(List.of("EXIT_UNLOCKED", "FINAL_OBJECTIVE"), missing());
         explore("bob", "power-security-log");
+        assertEquals(List.of("EXIT_UNLOCKED"), missing());
+        assertFalse(stack.state(session).exitUnlocked());
+
+        stack.solveControlPanel(session);
+        state = stack.state(session);
+        assertEquals(Set.of("exit", "lab-power"), state.activeStageIds());
+        assertTrue(state.exitUnlocked());
         assertEquals(List.of(), missing());
-        assertEquals(GameStatus.IN_PROGRESS, stack.state(session).status());
+        assertEquals(GameStatus.IN_PROGRESS, state.status());
 
         // completion is recorded once, with a completion time
         final var completion = stack.missions.complete(session.id(), "alice");
@@ -95,9 +102,13 @@ class MissionStateTransitionsScenarioTest {
         assertEquals(List.of(
                 "progress.routes.archive-logbook", "progress.routes.chemistry-residue",
                 "progress.routes.power-fuse-box",
-                "progress.puzzles.chest", "progress.items.LAB_KEY", "progress.stages.exit", "game.exitUnlocked",
+                "progress.puzzles.chest", "progress.items.LAB_KEY",
                 "progress.routes.archive-drawer", "progress.routes.chemistry-formula",
                 "progress.routes.power-security-log", "progress.objective.final",
+                "progress.puzzleActions.control-panel", "progress.puzzleActions.control-panel.contributors",
+                "progress.puzzleActions.control-panel", "progress.puzzleActions.control-panel.contributors",
+                "progress.puzzleActions.control-panel", "progress.puzzles.control-panel",
+                "progress.stages.exit", "game.exitUnlocked", "progress.stages.lab-power",
                 "game.status"), published);
     }
 
@@ -117,6 +128,7 @@ class MissionStateTransitionsScenarioTest {
     @Test
     void afterTheCompletionTheStateIsFrozenButStillReadable() {
         stack.answers.submit(session.id(), "alice", "chest", ScenarioStack.CHEST_CODE);
+        stack.solveControlPanel(session);
         for (final String id : List.of("archive-logbook", "chemistry-residue", "power-fuse-box",
                 "archive-drawer", "chemistry-formula", "power-security-log")) {
             explore("alice", id);
