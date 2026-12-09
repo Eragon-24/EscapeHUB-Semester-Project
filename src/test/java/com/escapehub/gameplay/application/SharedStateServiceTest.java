@@ -198,6 +198,16 @@ class SharedStateServiceTest {
     }
 
     @Test
+    void acceptsAttributeAtMaximumValueLength() {
+        final String maximumLengthValue = "x".repeat(SharedStateService.MAX_VALUE_LENGTH);
+
+        final SharedStateUpdate update =
+                service.applyChange(session.id(), "alice", "note", maximumLengthValue);
+
+        assertEquals(maximumLengthValue, update.value());
+    }
+
+    @Test
     void inactiveSessionRejectsChanges() {
         final SessionParticipants current = participants.findBySessionId(session.id()).orElseThrow();
         current.deactivate();

@@ -145,12 +145,42 @@
                         </dependencies>
                         <configuration>
                             <targetClasses>
-                                <param>com.escapehub.puzzle.*</param>
-                                <param>com.escapehub.gameplay.*</param>
+                                <param>com.escapehub.gameplay.application.BranchRouteService</param>
+                                <param>com.escapehub.gameplay.application.GameStateService</param>
+                                <param>com.escapehub.gameplay.application.InventoryService</param>
+                                <param>com.escapehub.gameplay.application.MissionCompletionService</param>
+                                <param>com.escapehub.gameplay.application.MissionRunService</param>
+                                <param>com.escapehub.gameplay.application.SharedStateService</param>
+                                <param>com.escapehub.gameplay.application.SubmitPuzzleActionService</param>
+                                <param>com.escapehub.gameplay.application.SubmitPuzzleAnswerService</param>
+                                <param>com.escapehub.gameplay.application.UseItemInInteractionService</param>
+                                <param>com.escapehub.gameplay.domain.BranchRoute</param>
+                                <param>com.escapehub.gameplay.domain.ExitAccessService</param>
+                                <param>com.escapehub.gameplay.domain.Game</param>
+                                <param>com.escapehub.gameplay.domain.ItemInteractionCatalog</param>
+                                <param>com.escapehub.gameplay.domain.ItemInteractionRule</param>
+                                <param>com.escapehub.gameplay.domain.MissionCompletion</param>
+                                <param>com.escapehub.gameplay.domain.MissionRun</param>
+                                <param>com.escapehub.gameplay.domain.MissionRunStatus</param>
+                                <param>com.escapehub.gameplay.domain.MissionSnapshot</param>
+                                <param>com.escapehub.gameplay.domain.MissionStage</param>
+                                <param>com.escapehub.gameplay.domain.RouteDiscovery</param>
+                                <param>com.escapehub.gameplay.domain.RouteMap</param>
+                                <param>com.escapehub.gameplay.domain.RoomExit</param>
+                                <param>com.escapehub.gameplay.domain.StageProgression</param>
+                                <param>com.escapehub.puzzle.domain.*</param>
+                                <param>com.escapehub.puzzle.application.CommonPuzzleProgressService</param>
+                                <param>com.escapehub.mission.domain.*</param>
+                                <param>com.escapehub.mission.infrastructure.InMemoryMissionCatalog</param>
+                                <param>com.escapehub.mission.infrastructure.MissionCatalogProperties</param>
+                                <param>com.escapehub.evidence.domain.*</param>
+                                <param>com.escapehub.evidence.application.JournalService</param>
                             </targetClasses>
                             <targetTests>
                                 <param>com.escapehub.puzzle.*Test</param>
                                 <param>com.escapehub.gameplay.*Test</param>
+                                <param>com.escapehub.mission.*Test</param>
+                                <param>com.escapehub.evidence.*Test</param>
                             </targetTests>
                             <outputFormats>
                                 <param>HTML</param>

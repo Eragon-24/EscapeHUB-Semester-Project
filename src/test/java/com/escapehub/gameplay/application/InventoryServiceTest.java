@@ -125,6 +125,18 @@ class InventoryServiceTest {
     }
 
     @Test
+    void inventoryItemsAreSortedByDisplayName() {
+        sharedState.interact(session.id(), "alice", "lab-notebook", "pickup");
+        sharedState.interact(session.id(), "alice", "silver-key", "pickup");
+
+        assertEquals(
+                List.of("silver-key", "lab-notebook"),
+                inventory.getInventory(session.id(), "alice").items().stream()
+                        .map(InventoryItem::id)
+                        .toList());
+    }
+
+    @Test
     void duplicateCollectionIsRejectedAndItemIsListedOnce() {
         sharedState.interact(session.id(), "alice", "lab-notebook", "pickup");
 

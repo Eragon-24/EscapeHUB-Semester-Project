@@ -67,6 +67,9 @@ class SubmitPuzzleActionServiceTest {
 
     @Test
     void twoDifferentPlayersAreRequiredToCompleteThePuzzle() {
+        final List<SharedStateUpdate> updates = new ArrayList<>();
+        channel.subscribe(session.id(), updates::add);
+
         assertEquals(Status.ACCEPTED, service.submit(session.id(), "alice", PUZZLE_ID, ACTIONS.get(0)).status());
         assertEquals(Status.ACCEPTED, service.submit(session.id(), "alice", PUZZLE_ID, ACTIONS.get(1)).status());
 
@@ -76,13 +79,16 @@ class SubmitPuzzleActionServiceTest {
         assertEquals(Status.WAITING_FOR_PLAYERS, firstFinalAction.status());
         assertFalse(sharedState.snapshot(session.id(), "alice").completedPuzzleIds().contains(PUZZLE_ID));
 
+        final int updatesBeforeRetry = updates.size();
         final PuzzleActionSubmissionResult repeatedAction =
                 service.submit(session.id(), "alice", PUZZLE_ID, ACTIONS.get(2));
 
         assertEquals(Status.WAITING_FOR_PLAYERS, repeatedAction.status());
         assertFalse(sharedState.snapshot(session.id(), "alice").completedPuzzleIds().contains(PUZZLE_ID));
+        assertEquals(updatesBeforeRetry, updates.size());
 
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
+        final int updatesBeforeSecondContributor = updates.size();
 
         final PuzzleActionSubmissionResult secondPlayerAction =
                 service.submit(session.id(), "bob", PUZZLE_ID, ACTIONS.get(2));
@@ -90,6 +96,10 @@ class SubmitPuzzleActionServiceTest {
         assertEquals(Status.COMPLETED, secondPlayerAction.status());
         assertEquals(ACTIONS.size(), secondPlayerAction.completedActions());
         assertTrue(sharedState.snapshot(session.id(), "alice").completedPuzzleIds().contains(PUZZLE_ID));
+        assertEquals(
+                "progress.puzzleActions." + PUZZLE_ID + ".contributors",
+                updates.get(updatesBeforeSecondContributor).key());
+        assertEquals("alice,bob", updates.get(updatesBeforeSecondContributor).value());
     }
 
     @Test
@@ -111,6 +121,9 @@ class SubmitPuzzleActionServiceTest {
 
     @Test
     void aCorrectButIncompleteSequenceDoesNotCompleteThePuzzle() {
+        final List<SharedStateUpdate> updates = new ArrayList<>();
+        channel.subscribe(session.id(), updates::add);
+
         service.submit(session.id(), "alice", PUZZLE_ID, ACTIONS.get(0));
         final PuzzleActionSubmissionResult result =
                 service.submit(session.id(), "alice", PUZZLE_ID, ACTIONS.get(1));
@@ -118,6 +131,12 @@ class SubmitPuzzleActionServiceTest {
         assertEquals(Status.ACCEPTED, result.status());
         assertEquals(2, result.completedActions());
         assertFalse(sharedState.snapshot(session.id(), "alice").completedPuzzleIds().contains(PUZZLE_ID));
+        assertEquals(
+                List.of(
+                        "progress.puzzleActions." + PUZZLE_ID,
+                        "progress.puzzleActions." + PUZZLE_ID + ".contributors",
+                        "progress.puzzleActions." + PUZZLE_ID),
+                updates.stream().map(SharedStateUpdate::key).toList());
     }
 
     @Test
