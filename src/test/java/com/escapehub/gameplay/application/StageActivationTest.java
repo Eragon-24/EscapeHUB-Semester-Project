@@ -9,6 +9,7 @@ import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.MissionStage;
+import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.domain.StageProgression;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
@@ -74,15 +75,14 @@ class StageActivationTest {
     }
 
     @Test
-    void solvingThePuzzleActivatesTheNextStageForTheWholeSession() {
+    void solvingTheChestUnlocksItsKeyButKeepsTheFinalExitLockedWithoutTheOtherRoute() {
         final List<String> keys = publishedKeys();
 
         answers.submit(session.id(), "alice", "chest", CORRECT);
 
-        assertEquals(Set.of("exit"), state().activeStageIds());
-        assertTrue(state().exitUnlocked());
-        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY",
-                "progress.stages.exit", "game.exitUnlocked"), keys);
+        assertTrue(state().activeStageIds().isEmpty());
+        assertFalse(state().exitUnlocked());
+        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY"), keys);
     }
 
     @Test
@@ -154,7 +154,7 @@ class StageActivationTest {
     }
 
     @Test
-    void completingTheControlPanelSequenceActivatesTheLaboratoryPowerStageOnly() {
+    void completingTheControlPanelSequenceActivatesPowerButWaitsForTheChestRouteToOpenTheExit() {
         final SubmitPuzzleActionService actions =
                 new SubmitPuzzleActionService(sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
 
@@ -169,6 +169,57 @@ class StageActivationTest {
         assertFalse(state().exitUnlocked());
         assertEquals(List.of("progress.puzzleActions.control-panel", "progress.puzzles.control-panel",
                 "progress.stages.lab-power"), keys);
+    }
+
+    @Test
+    void finalExitRequiresFindingsFromTheArchiveAndPowerRoutes() {
+        final InMemoryPuzzleCatalog catalog = new InMemoryPuzzleCatalog();
+        assertEquals("archive", catalog.findById("chest").orElseThrow().routeId());
+        assertEquals("power", catalog.findById("control-panel").orElseThrow().routeId());
+
+        answers.submit(session.id(), "alice", "chest", CORRECT);
+        final SubmitPuzzleActionService actions =
+                new SubmitPuzzleActionService(sessions, sharedState, gameStates, catalog);
+        actions.submit(session.id(), "alice", "control-panel", "switch-on");
+        actions.submit(session.id(), "alice", "control-panel", "turn-valve");
+        actions.submit(session.id(), "alice", "control-panel", "inspect");
+
+        assertTrue(state().completedPuzzleIds().contains("chest"));
+        assertFalse(state().completedPuzzleIds().contains("control-panel"));
+        assertFalse(state().exitUnlocked());
+
+        actions.submit(session.id(), "bob", "control-panel", "inspect");
+
+        assertTrue(state().completedPuzzleIds().containsAll(Set.of("chest", "control-panel")));
+        assertEquals(Set.of("lab-power"), state().activeStageIds());
+        assertFalse(state().exitUnlocked());
+
+        final BranchRouteService routes = new BranchRouteService(
+                sessions, sharedState, gameStates, RouteMap.laboratory());
+        routes.explore(session.id(), "alice", "archive", "archive-logbook");
+        routes.explore(session.id(), "alice", "chemistry", "chemistry-residue");
+        routes.explore(session.id(), "alice", "archive", "archive-drawer");
+        routes.explore(session.id(), "alice", "power", "power-fuse-box");
+        assertFalse(state().exitUnlocked());
+
+        routes.explore(session.id(), "alice", "power", "power-security-log");
+
+        assertEquals(Set.of("exit", "lab-power"), state().activeStageIds());
+        assertTrue(state().exitUnlocked());
+    }
+
+    @Test
+    void completingBothPuzzlesDoesNotUnlockTheExitWithoutFindingsFromTwoRoutes() {
+        answers.submit(session.id(), "alice", "chest", CORRECT);
+        final SubmitPuzzleActionService actions =
+                new SubmitPuzzleActionService(sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
+        actions.submit(session.id(), "alice", "control-panel", "switch-on");
+        actions.submit(session.id(), "alice", "control-panel", "turn-valve");
+        actions.submit(session.id(), "alice", "control-panel", "inspect");
+        actions.submit(session.id(), "bob", "control-panel", "inspect");
+
+        assertTrue(state().completedPuzzleIds().containsAll(Set.of("chest", "control-panel")));
+        assertFalse(state().exitUnlocked());
     }
 
     @Test

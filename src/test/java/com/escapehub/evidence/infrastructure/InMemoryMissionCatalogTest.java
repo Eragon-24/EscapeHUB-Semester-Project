@@ -92,7 +92,8 @@ class InMemoryMissionCatalogTest {
                         "A laboratory room",
                         Map.of(),
                         List.of("chest"))),
-                List.of());
+                List.of(),
+                new MissionCatalogProperties.RouteConfiguration(List.of(), List.of()));
 
         assertThrows(IllegalArgumentException.class,
                 () -> createCatalog(List.of(invalid), Set.of("chest")));
@@ -108,12 +109,43 @@ class InMemoryMissionCatalogTest {
     }
 
     @Test
+    void rejectsPuzzleRouteThatIsNotInTheRouteMap() {
+        final MissionCatalogProperties properties = new MissionCatalogProperties(List.of(
+                mission("laboratory", "laboratory-room", List.of("chest"), List.of())));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new InMemoryMissionCatalog(properties, puzzleCatalog(Set.of("chest"), "cabinet")));
+    }
+
+    @Test
+    void loadsAndValidatesRoutesFromTheMissionConfiguration() {
+        final MissionCatalogProperties.RouteConfiguration routeConfiguration =
+                new MissionCatalogProperties.RouteConfiguration(
+                        List.of(new MissionCatalogProperties.Route(
+                                "vault",
+                                "Vault",
+                                List.of(new MissionCatalogProperties.Discovery(
+                                        "vault-record", "Record", "A record", "", List.of(), List.of())))),
+                        List.of("vault-record"));
+        final MissionCatalogProperties.Mission configured = mission(
+                "vault-mission", "vault-room", List.of("chest"), List.of(), routeConfiguration);
+
+        final InMemoryMissionCatalog catalog = new InMemoryMissionCatalog(
+                new MissionCatalogProperties(List.of(configured)),
+                puzzleCatalog(Set.of("chest"), "vault"));
+
+        assertEquals("vault", catalog.findById("vault-mission").orElseThrow()
+                .routeMap().routeIdForDiscovery("vault-record").orElseThrow());
+    }
+
+    @Test
     void rejectsUnknownItemType() {
         final MissionCatalogProperties.Stage invalidStage =
                 new MissionCatalogProperties.Stage(
                         "exit",
                         List.of("chest"),
                         List.of("UNKNOWN_KEY"),
+                        List.of("archive-drawer", "power-security-log"),
                         true);
 
         assertThrows(IllegalArgumentException.class,
@@ -136,6 +168,39 @@ class InMemoryMissionCatalogTest {
     }
 
     @Test
+    void rejectsUnknownRequiredRouteDiscovery() {
+        final MissionCatalogProperties.Stage invalidStage = new MissionCatalogProperties.Stage(
+                "exit", List.of(), List.of(), List.of("unknown-finding"), true);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> createCatalog(
+                        List.of(mission("laboratory", "laboratory-room", List.of(), List.of(invalidStage))),
+                        Set.of("chest")));
+    }
+
+    @Test
+    void rejectsExitFindingsThatComeFromOnlyOneRoute() {
+        final MissionCatalogProperties.Stage invalidStage = new MissionCatalogProperties.Stage(
+                "exit", List.of(), List.of(), List.of("archive-logbook", "archive-drawer"), true);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> createCatalog(
+                        List.of(mission("laboratory", "laboratory-room", List.of(), List.of(invalidStage))),
+                        Set.of("chest")));
+    }
+
+    @Test
+    void rejectsExitWithoutRouteFindings() {
+        final MissionCatalogProperties.Stage invalidStage = new MissionCatalogProperties.Stage(
+                "exit", List.of("chest"), List.of("LAB_KEY"), List.of(), true);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> createCatalog(
+                        List.of(mission("laboratory", "laboratory-room", List.of("chest"), List.of(invalidStage))),
+                        Set.of("chest")));
+    }
+
+    @Test
     void rejectsMissionWithoutRooms() {
         final MissionCatalogProperties.Mission invalid =
                 new MissionCatalogProperties.Mission(
@@ -143,7 +208,8 @@ class InMemoryMissionCatalogTest {
                         "Abandoned Laboratory",
                         "laboratory-room",
                         List.of(),
-                        List.of());
+                        List.of(),
+                        new MissionCatalogProperties.RouteConfiguration(List.of(), List.of()));
 
         assertThrows(IllegalArgumentException.class,
                 () -> createCatalog(List.of(invalid), Set.of("chest")));
@@ -160,11 +226,16 @@ class InMemoryMissionCatalogTest {
     }
 
     private PuzzleCatalog puzzleCatalog(final Set<String> availablePuzzleIds) {
+        return puzzleCatalog(availablePuzzleIds, "main");
+    }
+
+    private PuzzleCatalog puzzleCatalog(final Set<String> availablePuzzleIds, final String routeId) {
         return new PuzzleCatalog() {
             @Override
             public List<PuzzleDefinition> findAll() {
                 return availablePuzzleIds.stream()
-                        .map(id -> new PuzzleDefinition(id, "Puzzle " + id, "Test prompt", "answer"))
+                        .map(id -> new PuzzleDefinition(
+                                id, "Puzzle " + id, "Test prompt", "answer", List.of(), 1, false, routeId))
                         .toList();
             }
 
@@ -175,7 +246,8 @@ class InMemoryMissionCatalogTest {
                 }
 
                 return Optional.of(
-                        new PuzzleDefinition(id, "Puzzle " + id, "Test prompt", "answer"));
+                        new PuzzleDefinition(
+                                id, "Puzzle " + id, "Test prompt", "answer", List.of(), 1, false, routeId));
             }
         };
     }
@@ -185,6 +257,15 @@ class InMemoryMissionCatalogTest {
             final String roomId,
             final List<String> puzzleIds,
             final List<MissionCatalogProperties.Stage> stages) {
+        return mission(id, roomId, puzzleIds, stages, laboratoryRouteConfiguration());
+    }
+
+    private MissionCatalogProperties.Mission mission(
+            final String id,
+            final String roomId,
+            final List<String> puzzleIds,
+            final List<MissionCatalogProperties.Stage> stages,
+            final MissionCatalogProperties.RouteConfiguration routeConfiguration) {
 
         return new MissionCatalogProperties.Mission(
                 id,
@@ -196,7 +277,25 @@ class InMemoryMissionCatalogTest {
                         "A laboratory room",
                         Map.of("lab-notebook", "Laboratory notebook"),
                         puzzleIds)),
-                stages);
+                stages,
+                routeConfiguration);
+    }
+
+    private MissionCatalogProperties.RouteConfiguration laboratoryRouteConfiguration() {
+        return new MissionCatalogProperties.RouteConfiguration(
+                List.of(
+                        new MissionCatalogProperties.Route("archive", "Archive", List.of(
+                                discovery("archive-logbook"), discovery("archive-drawer"))),
+                        new MissionCatalogProperties.Route("chemistry", "Chemistry", List.of(
+                                discovery("chemistry-residue"), discovery("chemistry-formula"))),
+                        new MissionCatalogProperties.Route("power", "Power", List.of(
+                                discovery("power-fuse-box"), discovery("power-security-log")))),
+                List.of("archive-drawer", "chemistry-formula", "power-security-log"));
+    }
+
+    private MissionCatalogProperties.Discovery discovery(final String id) {
+        return new MissionCatalogProperties.Discovery(
+                id, id, id, "", List.of(), List.of());
     }
 
     private MissionCatalogProperties.Stage stage(
@@ -208,6 +307,7 @@ class InMemoryMissionCatalogTest {
                 id,
                 List.of(puzzleId),
                 List.of(itemId),
+                List.of("archive-drawer", "power-security-log"),
                 true);
     }
 }

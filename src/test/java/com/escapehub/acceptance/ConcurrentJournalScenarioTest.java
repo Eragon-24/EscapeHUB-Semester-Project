@@ -1,6 +1,7 @@
 package com.escapehub.acceptance;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,7 @@ import com.escapehub.evidence.application.AddEvidenceCommand;
 import com.escapehub.evidence.application.DuplicateEvidenceException;
 import com.escapehub.evidence.domain.EvidenceEntry;
 import com.escapehub.gameplay.domain.GameSession;
+import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.MissionRun;
 import java.util.ArrayList;
 import java.util.List;
@@ -174,8 +176,10 @@ class ConcurrentJournalScenarioTest {
             outcomes.forEach(outcome -> assertNull(outcome.failure()));
             assertEquals(Set.of("CHEST_INSCRIPTION"),
                     ids(stack.journal.viewJournal(team.joinCode(), "bob", null)));
-            assertTrue(stack.state(team).completedPuzzleIds().contains("chest"));
-            assertTrue(stack.state(team).exitUnlocked());
+            final var state = stack.state(team);
+            assertTrue(state.completedPuzzleIds().contains("chest"));
+            assertTrue(state.collectedItems().contains(ItemType.LAB_KEY));
+            assertFalse(state.exitUnlocked());
         }
     }
 

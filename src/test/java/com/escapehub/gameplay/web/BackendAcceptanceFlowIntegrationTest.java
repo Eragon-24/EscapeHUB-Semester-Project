@@ -1,6 +1,7 @@
 package com.escapehub.gameplay.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -132,7 +133,7 @@ class BackendAcceptanceFlowIntegrationTest {
 
         mockMvc.perform(get("/game-sessions/" + joinCode + "/game").with(user("flow_alice")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.exitUnlocked").value(true));
+                .andExpect(jsonPath("$.exitUnlocked").value(false));
 
         exploreDiscovery(sessionId, "flow_alice", "archive", "archive-logbook");
         exploreDiscovery(sessionId, "flow_bob", "chemistry", "chemistry-residue");
@@ -145,6 +146,10 @@ class BackendAcceptanceFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DISCOVERED"))
                 .andExpect(jsonPath("$.objectiveCompleted").value(true));
+
+        mockMvc.perform(get("/game-sessions/" + joinCode + "/game").with(user("flow_alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exitUnlocked").value(true));
 
         mockMvc.perform(get("/game-sessions/" + sessionId + "/routes").with(user("flow_alice")))
                 .andExpect(status().isOk())
@@ -165,10 +170,11 @@ class BackendAcceptanceFlowIntegrationTest {
 
         assertEquals(1, statuses.stream().filter("ACCEPTED"::equals).count());
         assertEquals(1, statuses.stream().filter("ALREADY_SOLVED"::equals).count());
-        assertEquals(4, updates.size());
+        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY"),
+                updates.stream().map(SharedStateUpdate::key).toList());
         final GameState finalState = sharedState.snapshot(session.id(), "conc_puzzle_alice");
         assertTrue(finalState.completedPuzzleIds().contains("chest"));
-        assertTrue(finalState.exitUnlocked());
+        assertFalse(finalState.exitUnlocked());
     }
 
     @Test

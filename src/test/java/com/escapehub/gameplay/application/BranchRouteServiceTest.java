@@ -5,18 +5,23 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.escapehub.gameplay.domain.BranchRoute;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
+import com.escapehub.gameplay.domain.RouteDiscovery;
 import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionParticipantsRepository;
 import com.escapehub.gameplay.infrastructure.InMemorySessionUpdateChannel;
+import com.escapehub.mission.application.MissionCatalog;
+import com.escapehub.mission.domain.MissionDefinition;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,7 +53,7 @@ class BranchRouteServiceTest {
                 sessions, participants, games, missionRuns, channel, Clock.systemUTC());
         sharedState = new SharedStateService(
                 sessions, participants, gameStates, List.of(), new RoomItemCatalog(List.of("lab-notebook")));
-        routes = new BranchRouteService(sessions, sharedState, gameStates);
+        routes = new BranchRouteService(sessions, sharedState, gameStates, RouteMap.laboratory());
         session = new CreateGameSessionService(sessions).createSession("alice");
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
     }
@@ -100,6 +105,33 @@ class BranchRouteServiceTest {
         assertEquals(0, view.objectiveFound());
         assertEquals(3, view.objectiveRequired());
         assertFalse(view.objectiveCompleted());
+    }
+
+    @Test
+    void routeServiceUsesTheActiveMissionsConfiguredRouteMap() {
+        final RouteDiscovery discovery = new RouteDiscovery(
+                "vault-record", "Vault record", "A configured finding", "", Set.of(), Set.of());
+        final RouteMap configuredMap = new RouteMap(
+                List.of(new BranchRoute("vault", "Vault", List.of(discovery))), Set.of("vault-record"));
+        final MissionDefinition mission = new MissionDefinition(
+                "laboratory", "Configured mission", "room", List.of(), List.of(), configuredMap);
+        final MissionCatalog catalog = new MissionCatalog() {
+            @Override
+            public List<MissionDefinition> findAll() {
+                return List.of(mission);
+            }
+
+            @Override
+            public Optional<MissionDefinition> findById(final String id) {
+                return "laboratory".equals(id) ? Optional.of(mission) : Optional.empty();
+            }
+        };
+        final BranchRouteService configuredRoutes = new BranchRouteService(
+                sessions, sharedState, gameStates, missionRuns, catalog);
+
+        assertEquals(List.of("vault"), configuredRoutes.view(session.id(), "alice").routes().stream()
+                .map(BranchRouteService.RouteView::id)
+                .toList());
     }
 
     @ParameterizedTest

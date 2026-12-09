@@ -61,6 +61,7 @@ class ExternalFailureMissionScenarioTest {
                 "archive-drawer", "chemistry-formula", "power-security-log")) {
             stack.routes.explore(session.id(), "bob", id.substring(0, id.indexOf('-')), id);
         }
+        stack.solveControlPanel(session);
     }
 
     private void completeTheMissionNormally() {

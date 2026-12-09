@@ -35,11 +35,21 @@ public final class RouteMap {
      * @param objectiveDiscoveryIds discoveries needed for the final objective
      */
     public RouteMap(final List<BranchRoute> routes, final Set<String> objectiveDiscoveryIds) {
-        if (routes == null || objectiveDiscoveryIds == null || objectiveDiscoveryIds.isEmpty()) {
-            throw new IllegalArgumentException("Routes and objective requirements must be provided");
+        if (routes == null || objectiveDiscoveryIds == null) {
+            throw new IllegalArgumentException("Routes and objective requirements must not be null");
+        }
+        if (routes.isEmpty() && !objectiveDiscoveryIds.isEmpty()) {
+            throw new IllegalArgumentException("An objective requires at least one route");
         }
         if (routes.stream().map(BranchRoute::id).distinct().count() != routes.size()) {
             throw new IllegalArgumentException("Route ids must be unique");
+        }
+        final List<String> discoveryIds = routes.stream()
+                .flatMap(route -> route.discoveries().stream())
+                .map(RouteDiscovery::id)
+                .toList();
+        if (discoveryIds.stream().distinct().count() != discoveryIds.size()) {
+            throw new IllegalArgumentException("Discovery ids must be unique across routes");
         }
         this.routes = List.copyOf(routes);
         this.objectiveDiscoveryIds = Set.copyOf(objectiveDiscoveryIds);
@@ -104,6 +114,20 @@ public final class RouteMap {
                 .filter(route -> route.id().equals(routeId))
                 .flatMap(route -> route.discoveries().stream())
                 .filter(discovery -> discovery.id().equals(discoveryId))
+                .findFirst();
+    }
+
+    /**
+     * Finds the route that owns a discovery.
+     *
+     * @param discoveryId the discovery
+     * @return the route id, or empty if the discovery does not exist
+     */
+    public Optional<String> routeIdForDiscovery(final String discoveryId) {
+        return routes.stream()
+                .filter(route -> route.discoveries().stream()
+                        .anyMatch(discovery -> discovery.id().equals(discoveryId)))
+                .map(BranchRoute::id)
                 .findFirst();
     }
 

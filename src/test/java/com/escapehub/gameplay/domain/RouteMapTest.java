@@ -29,6 +29,15 @@ class RouteMapTest {
     }
 
     @Test
+    void discoveriesResolveToTheirExistingRoutes() {
+        final RouteMap map = RouteMap.laboratory();
+
+        assertEquals("archive", map.routeIdForDiscovery("archive-drawer").orElseThrow());
+        assertEquals("power", map.routeIdForDiscovery("power-security-log").orElseThrow());
+        assertTrue(map.routeIdForDiscovery("unknown").isEmpty());
+    }
+
+    @Test
     void aRouteCannotStartWithARequirement() {
         assertThrows(IllegalArgumentException.class,
                 () -> new BranchRoute("a", "A", List.of(discovery("a-one", "b-one"))));

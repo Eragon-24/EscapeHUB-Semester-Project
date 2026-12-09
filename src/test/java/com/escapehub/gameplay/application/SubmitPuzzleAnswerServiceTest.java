@@ -130,21 +130,20 @@ class SubmitPuzzleAnswerServiceTest {
 
         service.submit(session.id(), "alice", "chest", CORRECT);
 
-        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY",
-                        "progress.stages.exit", "game.exitUnlocked"),
+        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY"),
                 bobsView.stream().map(SharedStateUpdate::key).toList());
-        assertEquals(List.of(1L, 2L, 3L, 4L), bobsView.stream().map(SharedStateUpdate::version).toList());
+        assertEquals(List.of(1L, 2L), bobsView.stream().map(SharedStateUpdate::version).toList());
         assertEquals("alice", bobsView.get(0).author());
     }
 
     @Test
-    void correctAnswerGrantsTheKeyAndUnlocksTheExitForTheWholeSession() {
+    void correctAnswerGrantsTheKeyButTheOtherRouteIsStillRequiredForTheExit() {
         service.submit(session.id(), "alice", "chest", CORRECT);
 
         final GameState seenByBob = sharedState.snapshot(session.id(), "bob");
         assertEquals(Set.of("chest"), seenByBob.completedPuzzleIds());
         assertEquals(Set.of(ItemType.LAB_KEY), seenByBob.collectedItems());
-        assertTrue(seenByBob.exitUnlocked());
+        assertFalse(seenByBob.exitUnlocked());
     }
 
     @Test
@@ -197,8 +196,8 @@ class SubmitPuzzleAnswerServiceTest {
         final PuzzleSubmissionResult again = service.submit(session.id(), "bob", "chest", CORRECT);
 
         assertEquals(Status.ALREADY_SOLVED, again.status());
-        assertEquals(4, received.size());
-        assertEquals(4, sharedState.snapshot(session.id(), "alice").version());
+        assertEquals(2, received.size());
+        assertEquals(2, sharedState.snapshot(session.id(), "alice").version());
         assertEquals("alice", received.get(0).author());
     }
 
@@ -281,7 +280,7 @@ class SubmitPuzzleAnswerServiceTest {
 
         assertEquals(1, accepted);
         assertEquals(attempts - 1, alreadySolved);
-        assertEquals(4, received.size());
+        assertEquals(2, received.size());
     }
 
     @Test
@@ -306,8 +305,8 @@ class SubmitPuzzleAnswerServiceTest {
                 .orElseThrow().snapshot();
         assertEquals(Set.of("chest"), saved.completedPuzzleIds());
         assertEquals(Set.of(ItemType.LAB_KEY), saved.collectedItems());
-        assertTrue(saved.exitUnlocked());
-        assertEquals(4, saved.version());
+        assertFalse(saved.exitUnlocked());
+        assertEquals(2, saved.version());
     }
 
     /**

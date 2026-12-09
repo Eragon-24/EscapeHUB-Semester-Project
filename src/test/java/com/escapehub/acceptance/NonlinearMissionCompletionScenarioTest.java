@@ -79,6 +79,7 @@ class NonlinearMissionCompletionScenarioTest {
                         session.id(), user, step.substring(0, step.indexOf('-')), step).status(), step);
             }
         }
+        stack.solveControlPanel(session);
         assertEquals(MissionCompletionResult.Status.COMPLETED,
                 stack.missions.complete(session.id(), "alice").outcome());
         return Outcome.of(stack.state(session));
@@ -93,8 +94,8 @@ class NonlinearMissionCompletionScenarioTest {
         final Outcome outcome = play(stack, session, order);
 
         assertEquals(GameStatus.COMPLETED, outcome.status());
-        assertEquals(Set.of("chest"), outcome.completedPuzzles());
-        assertEquals(Set.of("exit"), outcome.activeStages());
+        assertEquals(Set.of("chest", "control-panel"), outcome.completedPuzzles());
+        assertEquals(Set.of("exit", "lab-power"), outcome.activeStages());
         assertTrue(outcome.exitUnlocked());
         assertEquals(6, outcome.discoveries().size());
         assertEquals("true", outcome.objective());

@@ -30,14 +30,15 @@ public final class StageProgression {
     }
 
     /**
-     * The stages of the laboratory mission: solving the chest puzzle and collecting its key activates the exit,
-     * and completing the control panel sequence (US-025) activates the laboratory power.
+     * The laboratory exit needs the chest and control-panel puzzles, the chest key, and findings from the archive
+     * and power routes. Completing the control panel sequence also activates the laboratory power stage.
      *
      * @return the laboratory progression
      */
     public static StageProgression laboratory() {
         return new StageProgression(List.of(
-                new MissionStage("exit", Set.of("chest"), Set.of(ItemType.LAB_KEY), true),
+                new MissionStage("exit", Set.of("chest", "control-panel"), Set.of(ItemType.LAB_KEY),
+                        Set.of("archive-drawer", "power-security-log"), true),
                 new MissionStage("lab-power", Set.of("control-panel"), Set.of(), false)));
     }
 
@@ -53,18 +54,37 @@ public final class StageProgression {
             final Collection<String> completedPuzzleIds,
             final Collection<ItemType> collectedItems,
             final Collection<String> activeStageIds) {
+        return readyToActivate(completedPuzzleIds, collectedItems, Set.of(), activeStageIds);
+    }
+
+    /**
+     * Returns the stages whose puzzle, item and route-finding requirements are met.
+     *
+     * @param completedPuzzleIds the completed puzzles
+     * @param collectedItems the collected items
+     * @param discoveredIds route findings made in the mission run
+     * @param activeStageIds the stages that are already active
+     * @return the stages to activate now, possibly none
+     */
+    public List<MissionStage> readyToActivate(
+            final Collection<String> completedPuzzleIds,
+            final Collection<ItemType> collectedItems,
+            final Collection<String> discoveredIds,
+            final Collection<String> activeStageIds) {
         return stages.stream()
                 .filter(stage -> !activeStageIds.contains(stage.id()))
-                .filter(stage -> requirementsMet(stage, completedPuzzleIds, collectedItems))
+                .filter(stage -> requirementsMet(stage, completedPuzzleIds, collectedItems, discoveredIds))
                 .toList();
     }
 
     private boolean requirementsMet(
             final MissionStage stage,
             final Collection<String> completedPuzzleIds,
-            final Collection<ItemType> collectedItems) {
+            final Collection<ItemType> collectedItems,
+            final Collection<String> discoveredIds) {
         final RoomExit gate = new RoomExit(
                 stage.id(), stage.id(), stage.requiredItems(), stage.requiredPuzzleIds());
-        return accessService.checkAccess(gate, completedPuzzleIds, collectedItems).allowed();
+        return accessService.checkAccess(gate, completedPuzzleIds, collectedItems).allowed()
+                && discoveredIds.containsAll(stage.requiredDiscoveryIds());
     }
 }

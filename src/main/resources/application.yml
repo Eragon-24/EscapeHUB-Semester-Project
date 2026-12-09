@@ -96,6 +96,10 @@ escapehub:
           - id: exit
             required-puzzle-ids:
               - chest
+              - control-panel
+            required-discovery-ids:
+              - archive-drawer
+              - power-security-log
             required-items:
               - LAB_KEY
             unlocks-exit: true
@@ -104,6 +108,63 @@ escapehub:
               - control-panel
             required-items: []
             unlocks-exit: false
+        route-map:
+          objective-discovery-ids:
+            - archive-drawer
+            - chemistry-formula
+            - power-security-log
+          routes:
+            - id: archive
+              title: Αρχείο
+              discoveries:
+                - id: archive-logbook
+                  title: Ημερολόγιο ερευνητή
+                  finding: Ο ερευνητής σημειώνει ότι έκρυψε το πείραμα πριν εγκαταλείψει το εργαστήριο.
+                  locked-hint: ""
+                  required-discovery-ids: []
+                  required-puzzle-ids: []
+                - id: archive-drawer
+                  title: Κρυφό συρτάρι
+                  finding: Το συρτάρι περιέχει τον φάκελο του πειράματος με το όνομα του υπευθύνου.
+                  locked-hint: Η κλειδαριά έχει μια παράξενη σκόνη. Ίσως το Χημείο ξέρει τι είναι.
+                  required-discovery-ids:
+                    - archive-logbook
+                    - chemistry-residue
+                  required-puzzle-ids: []
+            - id: chemistry
+              title: Χημείο
+              discoveries:
+                - id: chemistry-residue
+                  title: Ίχνη αντιδραστηρίου
+                  finding: Στον πάγκο υπάρχουν ίχνη από ένα σπάνιο αντιδραστήριο.
+                  locked-hint: ""
+                  required-discovery-ids: []
+                  required-puzzle-ids: []
+                - id: chemistry-formula
+                  title: Σύνθεση του τύπου
+                  finding: Με τις σημειώσεις του ερευνητή συμπληρώνεται ο χημικός τύπος.
+                  locked-hint: Λείπουν οι σημειώσεις κάποιου. Ψάξτε στο Αρχείο.
+                  required-discovery-ids:
+                    - chemistry-residue
+                    - archive-logbook
+                  required-puzzle-ids: []
+            - id: power
+              title: Μηχανοστάσιο
+              discoveries:
+                - id: power-fuse-box
+                  title: Πίνακας ασφαλειών
+                  finding: 'Μια ασφάλεια αφαιρέθηκε σκόπιμα: κάποιος έκοψε το ρεύμα.'
+                  locked-hint: ""
+                  required-discovery-ids: []
+                  required-puzzle-ids: []
+                - id: power-security-log
+                  title: Καταγραφικό ασφαλείας
+                  finding: Το καταγραφικό δείχνει ποιος μπήκε τελευταίος στο εργαστήριο.
+                  locked-hint: Λείπει ένα εξάρτημα. Ίσως βρίσκεται στο κλειδωμένο σεντούκι.
+                  required-discovery-ids:
+                    - power-fuse-box
+                  required-puzzle-ids:
+                    - chest
 
   puzzles:
     static-puzzles:

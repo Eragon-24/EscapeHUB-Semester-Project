@@ -94,6 +94,14 @@ class PuzzleSubmissionControllerTest {
         return "/game-sessions/" + sessionId + "/puzzles/" + puzzleId + "/actions/" + actionId;
     }
 
+    private void discover(final String player, final String routeId, final String discoveryId) throws Exception {
+        mockMvc.perform(post("/game-sessions/" + session.id() + "/routes/" + routeId
+                        + "/discoveries/" + discoveryId)
+                        .with(user(player)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DISCOVERED"));
+    }
+
     @Test
     void orderedPuzzleEndpointRejectsWrongOrderAndCompletesAfterTheFullSequence() throws Exception {
         mockMvc.perform(post(actionPath(session.id(), "control-panel", "inspect"))
@@ -130,12 +138,46 @@ class PuzzleSubmissionControllerTest {
                 .andExpect(jsonPath("$.puzzleId").value("chest"))
                 .andExpect(jsonPath("$.message").exists());
 
-        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY",
-                        "progress.stages.exit", "game.exitUnlocked"),
+        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY"),
                 bobsStream.stream().map(SharedStateUpdate::key).toList());
         final GameState seenByBob = sharedState.snapshot(session.id(), "bob");
         assertTrue(seenByBob.completedPuzzleIds().contains("chest"));
-        assertTrue(seenByBob.exitUnlocked());
+        assertFalse(seenByBob.exitUnlocked());
+    }
+
+    @Test
+    void configuredLaboratoryExitRequiresFindingsFromBothRoutes() throws Exception {
+        mockMvc.perform(post(answerPath(session.id(), "chest")).with(user("alice")).with(csrf())
+                        .param("answer", "483920"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        assertFalse(sharedState.snapshot(session.id(), "alice").exitUnlocked());
+
+        mockMvc.perform(post(actionPath(session.id(), "control-panel", "switch-on"))
+                        .with(user("alice")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(post(actionPath(session.id(), "control-panel", "turn-valve"))
+                        .with(user("bob")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mockMvc.perform(post(actionPath(session.id(), "control-panel", "inspect"))
+                        .with(user("alice")).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+
+        final GameState finalState = sharedState.snapshot(session.id(), "bob");
+        assertTrue(finalState.completedPuzzleIds().containsAll(java.util.Set.of("chest", "control-panel")));
+        assertFalse(finalState.exitUnlocked());
+
+        discover("alice", "archive", "archive-logbook");
+        discover("alice", "chemistry", "chemistry-residue");
+        discover("alice", "archive", "archive-drawer");
+        discover("alice", "power", "power-fuse-box");
+        discover("alice", "power", "power-security-log");
+
+        final GameState unlocked = sharedState.snapshot(session.id(), "bob");
+        assertTrue(unlocked.exitUnlocked());
     }
 
     @Test
@@ -165,7 +207,7 @@ class PuzzleSubmissionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ALREADY_SOLVED"));
 
-        assertEquals(4, stream.size());
+        assertEquals(2, stream.size());
     }
 
     @Test

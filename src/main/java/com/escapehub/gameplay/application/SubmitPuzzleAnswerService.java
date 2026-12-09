@@ -22,10 +22,10 @@ import org.springframework.stereotype.Service;
  *
  * <p>The server alone decides: it checks the participant and the session and validates the answer against the
  * puzzle's configured solution. Only a correct answer completes the puzzle through
- * {@link GameStateService#completePuzzle}, which grants the reward items, unlocks the exit (US-024), persists the
- * progress and publishes it to the session. The shared game state is the single source of truth. A wrong answer
- * changes nothing, and a puzzle that is already completed is never completed again, so its effects happen exactly
- * once. Everything is scoped to the session in the request.</p>
+ * {@link GameStateService#completePuzzle}, which grants the reward items, activates newly satisfied stages,
+ * persists the progress and publishes it to the session. The shared game state is the single source of truth.
+ * A wrong answer changes nothing, and a puzzle that is already completed is never completed again, so its effects
+ * happen exactly once. Everything is scoped to the session in the request.</p>
  */
 @Service
 public class SubmitPuzzleAnswerService {

@@ -52,15 +52,32 @@ class StageProgressionTest {
     }
 
     @Test
-    void laboratoryActivatesTheExitAfterTheChestAndItsKey() {
+    void laboratoryWaitsForBothRouteFindingsAndTheChestKeyBeforeActivatingTheExit() {
         final List<MissionStage> stages = StageProgression.laboratory()
-                .readyToActivate(Set.of("chest"), Set.of(ItemType.LAB_KEY), Set.of());
+                .readyToActivate(Set.of("chest", "control-panel"), Set.of(ItemType.LAB_KEY), Set.of(), Set.of());
 
-        assertEquals(1, stages.size());
-        assertEquals("exit", stages.get(0).id());
-        assertTrue(stages.get(0).unlocksExit());
-        assertTrue(StageProgression.laboratory()
-                .readyToActivate(Set.of("chest"), Set.of(), Set.of()).isEmpty());
+        assertEquals(List.of("lab-power"), stages.stream().map(MissionStage::id).toList());
+        assertEquals(List.of("lab-power"), StageProgression.laboratory().readyToActivate(
+                Set.of("control-panel"), Set.of(ItemType.LAB_KEY), Set.of(), Set.of()).stream()
+                .map(MissionStage::id).toList());
+
+        final List<MissionStage> finalStage = StageProgression.laboratory()
+                .readyToActivate(
+                        Set.of("chest", "control-panel"),
+                        Set.of(ItemType.LAB_KEY),
+                        Set.of("archive-drawer"),
+                        Set.of());
+        assertTrue(finalStage.stream().noneMatch(MissionStage::unlocksExit));
+
+        final List<MissionStage> readyWithFindingsFromBothRoutes = StageProgression.laboratory()
+                .readyToActivate(
+                        Set.of("chest", "control-panel"),
+                        Set.of(ItemType.LAB_KEY),
+                        Set.of("archive-drawer", "power-security-log"),
+                        Set.of());
+        assertEquals(List.of("exit", "lab-power"),
+                readyWithFindingsFromBothRoutes.stream().map(MissionStage::id).toList());
+        assertTrue(readyWithFindingsFromBothRoutes.get(0).unlocksExit());
     }
 
     @Test
