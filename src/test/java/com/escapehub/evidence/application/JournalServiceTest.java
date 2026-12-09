@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.escapehub.evidence.application.AddEvidenceCommand;
 import com.escapehub.evidence.application.DuplicateEvidenceException;
+import com.escapehub.evidence.application.InvalidEvidenceException;
 import com.escapehub.evidence.domain.EvidenceEntry;
 import com.escapehub.evidence.infrastructure.InMemoryEvidenceRepository;
 import com.escapehub.gameplay.application.CreateGameSessionService;
@@ -74,6 +75,20 @@ class JournalServiceTest {
         assertEquals(1, result.size());
         assertEquals(mine.id(), result.get(0).sessionId());
         assertEquals(1, journal.viewJournal(mine.joinCode(), "alice", "κλειδωμενο").size());
+    }
+
+    @Test
+    void runScopedJournalSearchReturnsOnlyMatchingEvidence() {
+        final GameSession session = createService.createSession("alice");
+        final EvidenceEntry notebook = journal.addEvidence(
+                session.joinCode(), "alice", new AddEvidenceCommand("LAB_NOTEBOOK", null, null, null));
+        final EvidenceEntry formula = journal.addEvidence(
+                session.joinCode(), "alice", new AddEvidenceCommand("CHEMICAL_FORMULA", null, null, null));
+        final var run = missionRuns.findActiveBySessionId(session.id()).orElseThrow();
+
+        assertEquals(List.of(formula),
+                journal.viewJournal(session.id(), run.id(), "alice", "χημικος"));
+        assertNotEquals(notebook, formula);
     }
 
     @Test
@@ -179,6 +194,39 @@ class JournalServiceTest {
                         new AddEvidenceCommand(
                                 "LAB_NOTEBOOK", "Διαφορετικός τίτλος", null, null)));
         assertEquals(1, journal.viewJournal(session.joinCode(), "bob", null).size());
+    }
+
+    @Test
+    void acceptsEvidenceAtTheTextLengthLimits() {
+        final GameSession session = createService.createSession("alice");
+        final String source = "source";
+        final String suffix = " (Πηγή: " + source + ")";
+        final String description = "d".repeat(2000 - suffix.length());
+
+        final EvidenceEntry entry = journal.addEvidence(
+                session.joinCode(),
+                "alice",
+                new AddEvidenceCommand("LAB_NOTEBOOK", "t".repeat(200), description, source));
+
+        assertEquals(200, entry.title().length());
+        assertEquals(2000, entry.description().length());
+    }
+
+    @Test
+    void rejectsEvidenceBeyondTheTextLengthLimits() {
+        final GameSession session = createService.createSession("alice");
+        final String source = "source";
+        final String suffix = " (Πηγή: " + source + ")";
+
+        assertThrows(InvalidEvidenceException.class, () -> journal.addEvidence(
+                session.joinCode(),
+                "alice",
+                new AddEvidenceCommand("LAB_NOTEBOOK", "t".repeat(201), "description", source)));
+        assertThrows(InvalidEvidenceException.class, () -> journal.addEvidence(
+                session.joinCode(),
+                "alice",
+                new AddEvidenceCommand(
+                        "LAB_NOTEBOOK", "title", "d".repeat(2001 - suffix.length()), source)));
     }
 
     @Test
