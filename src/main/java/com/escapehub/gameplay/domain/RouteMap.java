@@ -108,6 +108,20 @@ public final class RouteMap {
     }
 
     /**
+     * Finds the route that owns a discovery.
+     *
+     * @param discoveryId the discovery
+     * @return the route id, or empty if the discovery does not exist
+     */
+    public Optional<String> routeIdForDiscovery(final String discoveryId) {
+        return routes.stream()
+                .filter(route -> route.discoveries().stream()
+                        .anyMatch(discovery -> discovery.id().equals(discoveryId)))
+                .map(BranchRoute::id)
+                .findFirst();
+    }
+
+    /**
      * Returns whether the progress of a run allows a discovery to be made.
      *
      * @param discovery the discovery

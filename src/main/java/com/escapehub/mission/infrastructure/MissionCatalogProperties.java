@@ -50,6 +50,7 @@ public record MissionCatalogProperties(List<Mission> definitions) {
             String id,
             List<String> requiredPuzzleIds,
             List<String> requiredItems,
+            List<String> requiredDiscoveryIds,
             boolean unlocksExit) {
 
         public Stage {
@@ -57,6 +58,8 @@ public record MissionCatalogProperties(List<Mission> definitions) {
                     ? List.of() : List.copyOf(requiredPuzzleIds);
             requiredItems = requiredItems == null
                     ? List.of() : List.copyOf(requiredItems);
+            requiredDiscoveryIds = requiredDiscoveryIds == null
+                    ? List.of() : List.copyOf(requiredDiscoveryIds);
         }
     }
 }

@@ -100,12 +100,22 @@ class InMemoryMissionCatalogTest {
     }
 
     @Test
+    void rejectsPuzzleRouteThatIsNotInTheRouteMap() {
+        final MissionCatalogProperties properties = new MissionCatalogProperties(List.of(
+                mission("laboratory", "laboratory-room", List.of("chest"), List.of())));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new InMemoryMissionCatalog(properties, puzzleCatalog(Set.of("chest"), "cabinet")));
+    }
+
+    @Test
     void rejectsUnknownItemType() {
         final MissionCatalogProperties.Stage invalidStage =
                 new MissionCatalogProperties.Stage(
                         "exit",
                         List.of("chest"),
                         List.of("UNKNOWN_KEY"),
+                        List.of("archive-drawer", "power-security-log"),
                         true);
 
         assertThrows(IllegalArgumentException.class,
@@ -125,6 +135,39 @@ class InMemoryMissionCatalogTest {
                         List.of(mission("laboratory", "laboratory-room",
                                 List.of("chest"), List.of(invalidStage))),
                         Set.of("chest", "control-panel")));
+    }
+
+    @Test
+    void rejectsUnknownRequiredRouteDiscovery() {
+        final MissionCatalogProperties.Stage invalidStage = new MissionCatalogProperties.Stage(
+                "exit", List.of(), List.of(), List.of("unknown-finding"), true);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> createCatalog(
+                        List.of(mission("laboratory", "laboratory-room", List.of(), List.of(invalidStage))),
+                        Set.of("chest")));
+    }
+
+    @Test
+    void rejectsExitFindingsThatComeFromOnlyOneRoute() {
+        final MissionCatalogProperties.Stage invalidStage = new MissionCatalogProperties.Stage(
+                "exit", List.of(), List.of(), List.of("archive-logbook", "archive-drawer"), true);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> createCatalog(
+                        List.of(mission("laboratory", "laboratory-room", List.of(), List.of(invalidStage))),
+                        Set.of("chest")));
+    }
+
+    @Test
+    void rejectsExitWithoutRouteFindings() {
+        final MissionCatalogProperties.Stage invalidStage = new MissionCatalogProperties.Stage(
+                "exit", List.of("chest"), List.of("LAB_KEY"), List.of(), true);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> createCatalog(
+                        List.of(mission("laboratory", "laboratory-room", List.of("chest"), List.of(invalidStage))),
+                        Set.of("chest")));
     }
 
     @Test
@@ -152,11 +195,16 @@ class InMemoryMissionCatalogTest {
     }
 
     private PuzzleCatalog puzzleCatalog(final Set<String> availablePuzzleIds) {
+        return puzzleCatalog(availablePuzzleIds, "main");
+    }
+
+    private PuzzleCatalog puzzleCatalog(final Set<String> availablePuzzleIds, final String routeId) {
         return new PuzzleCatalog() {
             @Override
             public List<PuzzleDefinition> findAll() {
                 return availablePuzzleIds.stream()
-                        .map(id -> new PuzzleDefinition(id, "Puzzle " + id, "Test prompt", "answer"))
+                        .map(id -> new PuzzleDefinition(
+                                id, "Puzzle " + id, "Test prompt", "answer", List.of(), 1, false, routeId))
                         .toList();
             }
 
@@ -167,7 +215,8 @@ class InMemoryMissionCatalogTest {
                 }
 
                 return Optional.of(
-                        new PuzzleDefinition(id, "Puzzle " + id, "Test prompt", "answer"));
+                        new PuzzleDefinition(
+                                id, "Puzzle " + id, "Test prompt", "answer", List.of(), 1, false, routeId));
             }
         };
     }
@@ -200,6 +249,7 @@ class InMemoryMissionCatalogTest {
                 id,
                 List.of(puzzleId),
                 List.of(itemId),
+                List.of("archive-drawer", "power-security-log"),
                 true);
     }
 }

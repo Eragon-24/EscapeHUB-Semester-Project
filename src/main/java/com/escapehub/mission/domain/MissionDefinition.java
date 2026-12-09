@@ -44,11 +44,21 @@ public record MissionDefinition(
             String id,
             List<String> requiredPuzzleIds,
             List<String> requiredItems,
+            List<String> requiredDiscoveryIds,
             boolean unlocksExit) {
+
+        public Stage(
+                final String id,
+                final List<String> requiredPuzzleIds,
+                final List<String> requiredItems,
+                final boolean unlocksExit) {
+            this(id, requiredPuzzleIds, requiredItems, List.of(), unlocksExit);
+        }
 
         public Stage {
             requiredPuzzleIds = List.copyOf(requiredPuzzleIds);
             requiredItems = List.copyOf(requiredItems);
+            requiredDiscoveryIds = List.copyOf(requiredDiscoveryIds);
         }
     }
 }

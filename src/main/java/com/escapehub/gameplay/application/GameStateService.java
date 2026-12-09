@@ -341,6 +341,7 @@ public class GameStateService {
             final String key = RouteMap.DISCOVERY_KEY_PREFIX + discovery.id();
             game.putAttribute(key, "true");
             updates.add(new PendingUpdate(game.snapshot(), key, "true"));
+            activateReadyStages(game, updates);
             final boolean completesObjective = !objectiveDone && routeMap
                     .discoveredIn(game.snapshot().attributes())
                     .containsAll(routeMap.objectiveDiscoveryIds());
@@ -526,6 +527,7 @@ public class GameStateService {
         for (final MissionStage stage : progression.readyToActivate(
                 progress.completedPuzzleIds(),
                 progress.collectedItems(),
+                RouteMap.laboratory().discoveredIn(progress.attributes()),
                 progress.activeStageIds())) {
             if (game.activateStage(stage.id())) {
                 updates.add(new PendingUpdate(
@@ -563,6 +565,7 @@ public class GameStateService {
                         stage.requiredItems().stream()
                                 .map(ItemType::valueOf)
                                 .collect(Collectors.toSet()),
+                        Set.copyOf(stage.requiredDiscoveryIds()),
                         stage.unlocksExit()))
                 .toList();
 

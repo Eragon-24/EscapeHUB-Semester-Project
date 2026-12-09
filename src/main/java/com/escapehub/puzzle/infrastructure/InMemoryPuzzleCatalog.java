@@ -17,7 +17,7 @@ public class InMemoryPuzzleCatalog implements PuzzleCatalog {
                     "chest",
                     "Σεντούκι",
                     "Το σεντούκι έχει κλειδαριά με εξαψήφιο κωδικό. Πληκτρολόγησε τον κωδικό.",
-                    "483920", List.of(), 1, false, "cabinet"),
+                    "483920", List.of(), 1, false, "archive"),
             new PuzzleDefinition(
                     "control-panel",
                     "Πίνακας ελέγχου εργαστηρίου",

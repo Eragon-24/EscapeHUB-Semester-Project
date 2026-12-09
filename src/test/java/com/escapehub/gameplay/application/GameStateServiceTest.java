@@ -11,6 +11,7 @@ import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
 import com.escapehub.gameplay.domain.GameStatus;
 import com.escapehub.gameplay.domain.ItemType;
+import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryMissionRunRepository;
@@ -29,6 +30,17 @@ class GameStateServiceTest {
     private JoinGameSessionService joinService;
     private GameStateService gameService;
     private InMemorySessionUpdateChannel updateChannel;
+
+    private void discoverExitFindings(final GameSession session, final String username) {
+        final RouteMap routes = RouteMap.laboratory();
+        for (final String discoveryId : List.of(
+                "archive-logbook", "chemistry-residue", "archive-drawer",
+                "power-fuse-box", "power-security-log")) {
+            final String routeId = routes.routeIdForDiscovery(discoveryId).orElseThrow();
+            gameService.discover(
+                    session.joinCode(), username, routes, routes.find(routeId, discoveryId).orElseThrow());
+        }
+    }
 
     @BeforeEach
     void setUp() {
@@ -164,21 +176,34 @@ class GameStateServiceTest {
         final GameState finalState = gameService
                 .completePuzzle(session.joinCode(), "alice", "control-panel", java.util.Set.of())
                 .orElseThrow();
-        assertTrue(finalState.exitUnlocked());
+        assertFalse(finalState.exitUnlocked());
         assertEquals(java.util.Set.of("chest", "control-panel"), finalState.completedPuzzleIds());
-        assertEquals(java.util.Set.of("exit", "lab-power"), finalState.activeStageIds());
+        assertEquals(java.util.Set.of("lab-power"), finalState.activeStageIds());
         assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY",
-                "progress.puzzles.control-panel", "progress.stages.exit", "game.exitUnlocked",
-                "progress.stages.lab-power"), received.stream().map(SharedStateUpdate::key).toList());
-        assertEquals(List.of(1L, 2L, 3L, 4L, 5L, 6L), received.stream().map(SharedStateUpdate::version).toList());
+                "progress.puzzles.control-panel", "progress.stages.lab-power"),
+                received.stream().map(SharedStateUpdate::key).toList());
+
+        discoverExitFindings(session, "alice");
+
+        final GameState unlocked = gameService.enterGame(session.joinCode(), "alice");
+        assertTrue(unlocked.exitUnlocked());
+        assertEquals(java.util.Set.of("exit", "lab-power"), unlocked.activeStageIds());
+        assertEquals(List.of("progress.puzzles.chest", "progress.items.LAB_KEY",
+                "progress.puzzles.control-panel", "progress.stages.lab-power",
+                "progress.routes.archive-logbook", "progress.routes.chemistry-residue",
+                "progress.routes.archive-drawer", "progress.routes.power-fuse-box",
+                "progress.routes.power-security-log", "progress.stages.exit", "game.exitUnlocked"),
+                received.stream().map(SharedStateUpdate::key).toList());
+        assertEquals(List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L, 8L, 9L, 10L, 11L),
+                received.stream().map(SharedStateUpdate::version).toList());
 
         joinService.joinSession(session.joinCode(), "bob");
         assertTrue(gameService.enterGame(session.joinCode(), "bob").exitUnlocked());
         assertTrue(gameService
                 .completePuzzle(session.joinCode(), "alice", "chest", java.util.Set.of(ItemType.LAB_KEY))
                 .isEmpty());
-        assertEquals(6, gameService.enterGame(session.joinCode(), "alice").version());
-        assertEquals(6, received.size());
+        assertEquals(11, gameService.enterGame(session.joinCode(), "alice").version());
+        assertEquals(11, received.size());
     }
 
     @Test
@@ -202,6 +227,9 @@ class GameStateServiceTest {
 
         gameService.completePuzzle(first.joinCode(), "alice", "chest", java.util.Set.of(ItemType.LAB_KEY));
         gameService.completePuzzle(first.joinCode(), "alice", "control-panel", java.util.Set.of());
+
+        assertFalse(gameService.enterGame(first.joinCode(), "alice").exitUnlocked());
+        discoverExitFindings(first, "alice");
 
         assertTrue(gameService.enterGame(first.joinCode(), "alice").exitUnlocked());
         assertFalse(gameService.enterGame(second.joinCode(), "carol").exitUnlocked());

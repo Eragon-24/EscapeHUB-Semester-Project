@@ -101,6 +101,11 @@ class MissionCompletionServiceTest {
                 puzzleActions.submit(session.id(), "alice", "control-panel", "inspect").status());
         assertEquals(PuzzleActionSubmissionResult.Status.COMPLETED,
                 puzzleActions.submit(session.id(), "bob", "control-panel", "inspect").status());
+        for (final String discovery : List.of(
+                "archive-logbook", "chemistry-residue", "archive-drawer",
+                "power-fuse-box", "power-security-log")) {
+            routes.explore(session.id(), "alice", discovery.substring(0, discovery.indexOf('-')), discovery);
+        }
     }
 
     private void completeTheFinalObjective() {

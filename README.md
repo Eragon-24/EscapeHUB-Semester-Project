@@ -41,7 +41,7 @@ The branch provides a browser-based room view and the first game-session creatio
 
 - `GET /multiplayer-room`: browser room layout for **US-014**.
 - `POST /game-sessions`: creates a session for the authenticated user and displays its six-character join code (**US-011**).
-- The **US-024** exit unlock is based on server-validated puzzle completion and collected items in the session's shared game state.
+- The **US-024** exit unlock is based on server-validated puzzle completion, collected items, and required route findings in the session's shared game state.
 - `PostgresGameRepository` (profile `postgres`) persists the game state, including solved puzzles, collected items and the exit state (migration `V4`). The default `local` profile keeps it in memory.
 - Active mission runs can be explicitly saved and resumed with `POST /game-sessions/{sessionId}/mission-runs/save`
   and `POST /game-sessions/{sessionId}/mission-runs/resume`. The snapshot contains room, inventory, puzzles,
@@ -49,7 +49,7 @@ The branch provides a browser-based room view and the first game-session creatio
 - With the default `local` profile all data is in memory and is lost when the server restarts.
 - The existing `GET /room` page and its V0.1 notebook interaction remain available; it links to the new room view.
 
-Session participants share one authoritative game state. Puzzle answers are validated by the server, and the laboratory exit unlocks for the session after the cabinet route's chest/key and the power route's ordered control-panel puzzle are complete. The exit state is included in session snapshots and broadcast to connected participants over Server-Sent Events. Clients cannot write puzzle progress or the exit-unlocked state through the generic shared-state endpoint.
+Session participants share one authoritative game state. Puzzle answers are validated by the server, and the laboratory exit unlocks after the chest/key and power control-panel puzzles are complete and the team has made the `archive-drawer` and `power-security-log` discoveries on the `archive` and `power` routes. The exit state is included in session snapshots and broadcast to connected participants over Server-Sent Events. Clients cannot write puzzle progress, route discoveries or the exit-unlocked state through the generic shared-state endpoint.
 
 Room item IDs and their UI display names are configured under `escapehub.game-items.rooms` in `application.yml`, grouped by room ID. Add another room as a sibling of `abandoned-laboratory` and list each item ID with its display name.
 
@@ -101,9 +101,10 @@ The laboratory mission has three routes. Every route can be started at any time;
 | `power` | `power-fuse-box` | `power-security-log` | `power-fuse-box`, solved `chest` puzzle |
 
 - Discoveries are stored in the game of the active mission run (`progress.routes.*` attributes), so a new run starts empty and earlier runs keep theirs. No new database migration is needed.
+- Puzzle route IDs must match one of the route IDs listed above; the chest is associated with `archive`, not a separate `cabinet` route.
 - Only the server records them: the generic shared-state endpoint refuses `progress.*` keys, a locked discovery is answered with `409` and changes nothing, and non-participants get `403`.
 - The finding of a discovery is sent to the players only after it is made.
-- The final objective is a separate goal; it does not change how the exit unlocks (US-024).
+- The exit requires `archive-drawer` and `power-security-log`, which belong to different routes; the separate US-036 final objective still requires its configured discoveries from all three routes.
 
 ## Initial endpoints
 

@@ -171,9 +171,9 @@ class StageActivationTest {
     }
 
     @Test
-    void finalExitRequiresFindingsFromTheCabinetAndPowerRoutes() {
+    void finalExitRequiresFindingsFromTheArchiveAndPowerRoutes() {
         final InMemoryPuzzleCatalog catalog = new InMemoryPuzzleCatalog();
-        assertEquals("cabinet", catalog.findById("chest").orElseThrow().routeId());
+        assertEquals("archive", catalog.findById("chest").orElseThrow().routeId());
         assertEquals("power", catalog.findById("control-panel").orElseThrow().routeId());
 
         answers.submit(session.id(), "alice", "chest", CORRECT);
@@ -190,8 +190,34 @@ class StageActivationTest {
         actions.submit(session.id(), "bob", "control-panel", "inspect");
 
         assertTrue(state().completedPuzzleIds().containsAll(Set.of("chest", "control-panel")));
+        assertEquals(Set.of("lab-power"), state().activeStageIds());
+        assertFalse(state().exitUnlocked());
+
+        final BranchRouteService routes = new BranchRouteService(sessions, sharedState, gameStates);
+        routes.explore(session.id(), "alice", "archive", "archive-logbook");
+        routes.explore(session.id(), "alice", "chemistry", "chemistry-residue");
+        routes.explore(session.id(), "alice", "archive", "archive-drawer");
+        routes.explore(session.id(), "alice", "power", "power-fuse-box");
+        assertFalse(state().exitUnlocked());
+
+        routes.explore(session.id(), "alice", "power", "power-security-log");
+
         assertEquals(Set.of("exit", "lab-power"), state().activeStageIds());
         assertTrue(state().exitUnlocked());
+    }
+
+    @Test
+    void completingBothPuzzlesDoesNotUnlockTheExitWithoutFindingsFromTwoRoutes() {
+        answers.submit(session.id(), "alice", "chest", CORRECT);
+        final SubmitPuzzleActionService actions =
+                new SubmitPuzzleActionService(sessions, sharedState, gameStates, new InMemoryPuzzleCatalog());
+        actions.submit(session.id(), "alice", "control-panel", "switch-on");
+        actions.submit(session.id(), "alice", "control-panel", "turn-valve");
+        actions.submit(session.id(), "alice", "control-panel", "inspect");
+        actions.submit(session.id(), "bob", "control-panel", "inspect");
+
+        assertTrue(state().completedPuzzleIds().containsAll(Set.of("chest", "control-panel")));
+        assertFalse(state().exitUnlocked());
     }
 
     @Test

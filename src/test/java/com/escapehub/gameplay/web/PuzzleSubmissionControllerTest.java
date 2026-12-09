@@ -94,6 +94,14 @@ class PuzzleSubmissionControllerTest {
         return "/game-sessions/" + sessionId + "/puzzles/" + puzzleId + "/actions/" + actionId;
     }
 
+    private void discover(final String player, final String routeId, final String discoveryId) throws Exception {
+        mockMvc.perform(post("/game-sessions/" + session.id() + "/routes/" + routeId
+                        + "/discoveries/" + discoveryId)
+                        .with(user(player)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DISCOVERED"));
+    }
+
     @Test
     void orderedPuzzleEndpointRejectsWrongOrderAndCompletesAfterTheFullSequence() throws Exception {
         mockMvc.perform(post(actionPath(session.id(), "control-panel", "inspect"))
@@ -160,7 +168,16 @@ class PuzzleSubmissionControllerTest {
 
         final GameState finalState = sharedState.snapshot(session.id(), "bob");
         assertTrue(finalState.completedPuzzleIds().containsAll(java.util.Set.of("chest", "control-panel")));
-        assertTrue(finalState.exitUnlocked());
+        assertFalse(finalState.exitUnlocked());
+
+        discover("alice", "archive", "archive-logbook");
+        discover("alice", "chemistry", "chemistry-residue");
+        discover("alice", "archive", "archive-drawer");
+        discover("alice", "power", "power-fuse-box");
+        discover("alice", "power", "power-security-log");
+
+        final GameState unlocked = sharedState.snapshot(session.id(), "bob");
+        assertTrue(unlocked.exitUnlocked());
     }
 
     @Test

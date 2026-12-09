@@ -81,6 +81,9 @@ escapehub:
             required-puzzle-ids:
               - chest
               - control-panel
+            required-discovery-ids:
+              - archive-drawer
+              - power-security-log
             required-items:
               - LAB_KEY
             unlocks-exit: true

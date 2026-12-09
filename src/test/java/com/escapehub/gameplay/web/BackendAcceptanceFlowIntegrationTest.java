@@ -133,7 +133,7 @@ class BackendAcceptanceFlowIntegrationTest {
 
         mockMvc.perform(get("/game-sessions/" + joinCode + "/game").with(user("flow_alice")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.exitUnlocked").value(true));
+                .andExpect(jsonPath("$.exitUnlocked").value(false));
 
         exploreDiscovery(sessionId, "flow_alice", "archive", "archive-logbook");
         exploreDiscovery(sessionId, "flow_bob", "chemistry", "chemistry-residue");
@@ -146,6 +146,10 @@ class BackendAcceptanceFlowIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DISCOVERED"))
                 .andExpect(jsonPath("$.objectiveCompleted").value(true));
+
+        mockMvc.perform(get("/game-sessions/" + joinCode + "/game").with(user("flow_alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.exitUnlocked").value(true));
 
         mockMvc.perform(get("/game-sessions/" + sessionId + "/routes").with(user("flow_alice")))
                 .andExpect(status().isOk())

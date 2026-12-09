@@ -3,9 +3,11 @@ package com.escapehub.mission.infrastructure;
 
 import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.MissionStage;
+import com.escapehub.gameplay.domain.RouteMap;
 import com.escapehub.mission.application.MissionCatalog;
 import com.escapehub.mission.domain.MissionDefinition;
 import com.escapehub.puzzle.application.PuzzleCatalog;
+import com.escapehub.puzzle.domain.PuzzleDefinition;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -21,6 +23,7 @@ import org.springframework.stereotype.Component;
 public class InMemoryMissionCatalog implements MissionCatalog {
 
     private static final Pattern ID = Pattern.compile("[a-z0-9-]{1,32}");
+    private static final RouteMap ROUTE_MAP = RouteMap.laboratory();
 
     private final Map<String, MissionDefinition> missions;
 
@@ -87,7 +90,8 @@ public class InMemoryMissionCatalog implements MissionCatalog {
                         "Stage definition must not be null in mission: " + configured.id());
             }
 
-            if (stage.requiredPuzzleIds() == null || stage.requiredItems() == null) {
+            if (stage.requiredPuzzleIds() == null || stage.requiredItems() == null
+                    || stage.requiredDiscoveryIds() == null) {
                 throw new IllegalArgumentException(
                         "Stage requirements must not be null: " + stage.id());
             }
@@ -96,6 +100,7 @@ public class InMemoryMissionCatalog implements MissionCatalog {
                     stage.id(),
                     stage.requiredPuzzleIds(),
                     stage.requiredItems(),
+                    stage.requiredDiscoveryIds(),
                     stage.unlocksExit()));
         }
 
@@ -170,9 +175,13 @@ public class InMemoryMissionCatalog implements MissionCatalog {
                                     + "' in room: " + room.id());
                 }
 
-                if (puzzles.findById(puzzleId).isEmpty()) {
+                final PuzzleDefinition puzzle = puzzles.findById(puzzleId)
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Unknown puzzle '" + puzzleId + "' in room: " + room.id()));
+                if (!"main".equals(puzzle.routeId()) && ROUTE_MAP.routes().stream()
+                        .noneMatch(route -> route.id().equals(puzzle.routeId()))) {
                     throw new IllegalArgumentException(
-                            "Unknown puzzle '" + puzzleId + "' in room: " + room.id());
+                            "Unknown route '" + puzzle.routeId() + "' for puzzle: " + puzzleId);
                 }
 
                 missionPuzzleIds.add(puzzleId);
@@ -220,6 +229,33 @@ public class InMemoryMissionCatalog implements MissionCatalog {
                 }
             }
 
+            final Set<String> requiredDiscoveryIds = new HashSet<>();
+            final Set<String> requiredDiscoveryRouteIds = new HashSet<>();
+
+            for (final String discoveryId : stage.requiredDiscoveryIds()) {
+                if (!validId(discoveryId)) {
+                    throw new IllegalArgumentException(
+                            "Invalid required discovery id in stage: " + stage.id());
+                }
+
+                if (!requiredDiscoveryIds.add(discoveryId)) {
+                    throw new IllegalArgumentException(
+                            "Duplicate required discovery '" + discoveryId
+                                    + "' in stage: " + stage.id());
+                }
+
+                final String routeId = ROUTE_MAP.routeIdForDiscovery(discoveryId)
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Unknown required discovery '" + discoveryId
+                                        + "' in stage: " + stage.id()));
+                requiredDiscoveryRouteIds.add(routeId);
+            }
+
+            if (stage.unlocksExit() && requiredDiscoveryRouteIds.size() < 2) {
+                throw new IllegalArgumentException(
+                        "An exit stage must require discoveries from at least two routes: " + stage.id());
+            }
+
             final Set<ItemType> requiredItems = new HashSet<>();
 
             for (final String itemId : stage.requiredItems()) {
@@ -247,6 +283,7 @@ public class InMemoryMissionCatalog implements MissionCatalog {
                     stage.id(),
                     requiredPuzzleIds,
                     requiredItems,
+                    requiredDiscoveryIds,
                     stage.unlocksExit());
         }
     }
