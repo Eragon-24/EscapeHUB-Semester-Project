@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-escapehub}
+      POSTGRES_USER: ${POSTGRES_USER:-escapehub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-password}
+    volumes:
+      - escapehub-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-escapehub} -d ${POSTGRES_DB:-escapehub}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    image: ${ESCAPEHUB_IMAGE:-ghcr.io/eragon-24/escapehub}:${ESCAPEHUB_VERSION:-v0.1.6}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-escapehub}
+      DB_USERNAME: ${POSTGRES_USER:-escapehub}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change-this-password}
+
+volumes:
+  escapehub-postgres-data:
