@@ -1,6 +1,14 @@
 name: Build and Publish Docker Image
 
 on:
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'distribution/**'
+      - '.github/workflows/docker-publish.yml'
+      - 'pom.xml'
+      - 'src/**'
   push:
     tags:
       - 'v*.*.*'
@@ -28,7 +36,7 @@ jobs:
           --health-retries 10
 
     steps:
-      - name: Checkout tagged release
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java 25
@@ -53,7 +61,7 @@ jobs:
           DB_USERNAME: escapehub
           DB_PASSWORD: ci-test-password
 
-  publish-docker:
+  docker-build-and-publish:
     needs: verify
     runs-on: ubuntu-latest
     permissions:
@@ -61,13 +69,72 @@ jobs:
       packages: write
 
     steps:
-      - name: Checkout tagged release
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      - name: Validate standalone Docker Compose configuration
+        run: docker compose -f distribution/compose.yaml --env-file distribution/.env.example config > /dev/null
+
+      - name: Build Docker image on pull request (no publish)
+        if: github.event_name == 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          load: true
+          tags: ghcr.io/eragon-24/escapehub:ci-test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke-test standalone Docker Compose stack (app + PostgreSQL + Flyway + restart)
+        if: github.event_name == 'pull_request'
+        env:
+          ESCAPEHUB_IMAGE: ghcr.io/eragon-24/escapehub
+          ESCAPEHUB_VERSION: ci-test
+        run: |
+          set -euo pipefail
+          cleanup() {
+            docker compose -f distribution/compose.yaml --env-file distribution/.env.example logs --tail=80 || true
+            docker compose -f distribution/compose.yaml --env-file distribution/.env.example down -v || true
+          }
+          trap cleanup EXIT
+
+          docker compose -f distribution/compose.yaml --env-file distribution/.env.example up -d
+          docker compose -f distribution/compose.yaml --env-file distribution/.env.example ps
+
+          for i in $(seq 1 45); do
+            if curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
+              echo "Health check passed on initial startup."
+              break
+            fi
+            if [ "$i" -eq 45 ]; then
+              echo "Timed out waiting for application health check."
+              exit 1
+            fi
+            sleep 2
+          done
+
+          docker compose -f distribution/compose.yaml --env-file distribution/.env.example logs app | grep -i "Flyway"
+
+          docker compose -f distribution/compose.yaml --env-file distribution/.env.example restart
+          for i in $(seq 1 45); do
+            if curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
+              echo "Health check passed after container restart."
+              break
+            fi
+            if [ "$i" -eq 45 ]; then
+              echo "Timed out waiting for application health check after restart."
+              exit 1
+            fi
+            sleep 2
+          done
+
       - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -75,6 +142,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract Docker metadata
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         id: meta
         uses: docker/metadata-action@v5
         with:
@@ -84,7 +152,8 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
 
-      - name: Build and push Docker image
+      - name: Build and push Docker image to GHCR
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: docker/build-push-action@v6
         with:
           context: .
