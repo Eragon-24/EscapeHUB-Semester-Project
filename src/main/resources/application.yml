@@ -166,6 +166,77 @@ escapehub:
                   required-puzzle-ids:
                     - chest
 
+      # US-043: a second mission, defined only as data. It uses the same puzzle types, stages, routes and
+      # completion rule as the laboratory, so no engine code is specific to it (see docs/gameplay/US-043-SECOND-MISSION.md).
+      - id: sealed-archive
+        name: Sealed Archive
+        initial-room-id: archive-lobby
+        rooms:
+          - id: archive-lobby
+            name: Archive Lobby
+            description: The lobby of a sealed city archive. A locked vault door leads to the records.
+            items:
+              visitor-ledger: Visitor ledger
+            puzzle-ids:
+              - vault-door-code
+
+          - id: records-hall
+            name: Records Hall
+            description: Shelves of damaged records line the hall. One cabinet carries a wax seal.
+            items:
+              wax-stamp: Wax stamp
+            puzzle-ids:
+              - seal-riddle
+        stages:
+          - id: exit
+            required-puzzle-ids:
+              - vault-door-code
+              - seal-riddle
+            required-discovery-ids:
+              - records-sealed-file
+              - restoration-seal-mark
+            required-items: []
+            unlocks-exit: true
+        route-map:
+          objective-discovery-ids:
+            - records-sealed-file
+            - restoration-seal-mark
+          routes:
+            - id: records
+              title: Αρχεία
+              discoveries:
+                - id: records-index
+                  title: Ευρετήριο αρχείων
+                  finding: Το ευρετήριο δείχνει ότι ένας φάκελος μεταφέρθηκε στο θησαυροφυλάκιο πριν το κλείσιμο.
+                  locked-hint: ""
+                  required-discovery-ids: []
+                  required-puzzle-ids: []
+                - id: records-sealed-file
+                  title: Σφραγισμένος φάκελος
+                  finding: Ο φάκελος περιέχει τα πρακτικά που αποδεικνύουν ποιος έκλεισε το αρχείο.
+                  locked-hint: Το θησαυροφυλάκιο είναι κλειδωμένο. Βρείτε πρώτα τον κωδικό της πόρτας.
+                  required-discovery-ids:
+                    - records-index
+                  required-puzzle-ids:
+                    - vault-door-code
+            - id: restoration
+              title: Αποκατάσταση
+              discoveries:
+                - id: restoration-damage
+                  title: Φθορές στα ράφια
+                  finding: Τα ράφια έχουν καεί σκόπιμα και μόνο ένα ντουλάπι έμεινε ανέπαφο.
+                  locked-hint: ""
+                  required-discovery-ids: []
+                  required-puzzle-ids: []
+                - id: restoration-seal-mark
+                  title: Σήμα της σφραγίδας
+                  finding: Το σήμα της σφραγίδας ταιριάζει με την υπογραφή στον σφραγισμένο φάκελο.
+                  locked-hint: Η σφραγίδα δεν έχει σπάσει ακόμα. Λύστε πρώτα το αίνιγμά της.
+                  required-discovery-ids:
+                    - restoration-damage
+                  required-puzzle-ids:
+                    - seal-riddle
+
   puzzles:
     static-puzzles:
       - id: demo-room-one-lock
@@ -176,6 +247,14 @@ escapehub:
         title: Demo Room Two Lock
         prompt: Enter the temporary security code.
         solution: "5678"
+      - id: vault-door-code
+        title: Vault door code
+        prompt: The visitor ledger lists the last entry as a four-digit access code. Enter the code.
+        solution: "7391"
+      - id: seal-riddle
+        title: Seal riddle
+        prompt: I close a letter and I break when it is opened. What am I? Answer with one word.
+        solution: seal
 
     dynamic:
       - id: element-record
@@ -189,6 +268,10 @@ escapehub:
     rooms:
       abandoned-laboratory:
         lab-notebook: Laboratory notebook
+      archive-lobby:
+        visitor-ledger: Visitor ledger
+      records-hall:
+        wax-stamp: Wax stamp
 
 info:
   app:
