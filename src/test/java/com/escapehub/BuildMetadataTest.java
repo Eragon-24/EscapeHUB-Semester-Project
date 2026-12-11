@@ -1,6 +1,7 @@
 package com.escapehub;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -30,7 +31,9 @@ class BuildMetadataTest {
     @Test
     void shouldExposeBuildVersionAndGitCommitOnPublicInfoEndpoint() throws Exception {
         assertFalse(buildProperties.getVersion().isBlank());
-        assertFalse(gitProperties.getCommitId().isBlank());
+        String commitId = gitProperties.get("commit.id.full");
+        assertNotNull(commitId, "Full Git commit ID should be available in build metadata");
+        assertFalse(commitId.isBlank());
 
         MockMvc mockMvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(springSecurity())
@@ -38,6 +41,6 @@ class BuildMetadataTest {
         mockMvc.perform(get("/actuator/info"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.build.version").value(buildProperties.getVersion()))
-                .andExpect(jsonPath("$.git.commit.id.full").value(gitProperties.getCommitId()));
+                .andExpect(jsonPath("$.git.commit.id.full").value(commitId));
     }
 }
