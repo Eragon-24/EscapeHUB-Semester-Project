@@ -3,6 +3,7 @@ WORKDIR /workspace
 COPY pom.xml .
 COPY config ./config
 COPY src ./src
+COPY .git ./.git
 RUN mvn -B -DskipTests package \
     && sh -c 'set -- target/escapehub-*.jar; [ "$#" -eq 1 ] && cp "$1" /workspace/app.jar'
 
