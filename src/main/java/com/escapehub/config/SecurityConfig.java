@@ -30,7 +30,8 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/", "/login", "/register", "/room", "/error",
-                                "/css/**", "/js/**", "/api/v1/health", "/actuator/health/**")
+                                "/css/**", "/js/**", "/api/v1/health", "/actuator/health/**",
+                                "/actuator/info")
                         .permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form

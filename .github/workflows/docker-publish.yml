@@ -118,6 +118,8 @@ jobs:
             sleep 2
           done
 
+          curl -fsS http://localhost:8080/actuator/info | jq -e '.build.version != null and .build.version != "" and .git.commit.id.full != null and .git.commit.id.full != ""'
+
           docker compose -f distribution/compose.yaml --env-file distribution/.env.example logs app | grep -i "Flyway"
 
           docker compose -f distribution/compose.yaml --env-file distribution/.env.example restart
