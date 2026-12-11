@@ -70,8 +70,8 @@ class MissionLifecyclePostgresAcceptanceTest {
     private static ConfigurableApplicationContext startApplication() {
         return new SpringApplicationBuilder(EscapeHubApplication.class)
                 .profiles("postgres")
-                .web(WebApplicationType.NONE)
-                .run("--spring.main.banner-mode=off");
+                .web(WebApplicationType.SERVLET)
+                .run("--spring.main.banner-mode=off", "--server.port=0");
     }
 
     private static Fixture createFixture(
