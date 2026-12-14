@@ -17,6 +17,9 @@ server:
   port: 8080
 
 management:
+  info:
+    git:
+      mode: full
   endpoints:
     web:
       exposure:
@@ -277,4 +280,3 @@ info:
   app:
     name: EscapeHub
     description: Collaborative mystery missions platform
-    version: 0.1.0-SNAPSHOT

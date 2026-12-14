@@ -3,7 +3,13 @@ WORKDIR /workspace
 COPY pom.xml .
 COPY config ./config
 COPY src ./src
-RUN mvn -B -DskipTests package \
+COPY .git ./.git
+ARG RELEASE_TAG
+RUN if [ -n "$RELEASE_TAG" ]; then \
+        mvn -B "-Drevision=${RELEASE_TAG#v}" -DskipTests package; \
+    else \
+        mvn -B -DskipTests package; \
+    fi \
     && sh -c 'set -- target/escapehub-*.jar; [ "$#" -eq 1 ] && cp "$1" /workspace/app.jar'
 
 FROM eclipse-temurin:25-jre
