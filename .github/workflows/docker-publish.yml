@@ -55,7 +55,12 @@ jobs:
         run: node --test src/test/js/*.test.js
 
       - name: Build, test and run Checkstyle
-        run: mvn -B verify
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" == v* ]]; then
+            mvn -B "-Drevision=${GITHUB_REF_NAME#v}" verify
+          else
+            mvn -B verify
+          fi
         env:
           DB_URL: jdbc:postgresql://localhost:5432/escapehub
           DB_USERNAME: escapehub
@@ -161,6 +166,8 @@ jobs:
           context: .
           file: ./Dockerfile
           push: true
+          build-args: |
+            RELEASE_TAG=${{ github.ref_name }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha

@@ -13,7 +13,7 @@
 
     <groupId>com.escapehub</groupId>
     <artifactId>escapehub</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>${revision}</version>
     <name>EscapeHub</name>
     <description>Collaborative mystery missions platform with open data.</description>
 
@@ -21,6 +21,7 @@
         <java.version>25</java.version>
         <maven.compiler.release>25</maven.compiler.release>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
+        <revision>0.1.0-SNAPSHOT</revision>
     </properties>
 
     <dependencies>
