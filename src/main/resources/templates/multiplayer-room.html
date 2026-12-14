@@ -139,6 +139,41 @@
                 <div id="routes-list"></div>
             </section>
 
+            <section class="room-card" id="mission-progress-card"
+                     th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
+                     th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
+
+                <h2>Πρόοδος αποστολής (US-049)</h2>
+
+                <p id="mission-progress-status" class="muted-message"
+                   role="status" aria-live="polite">
+                    Φόρτωση κατάστασης αποστολής...
+                </p>
+
+                <p id="mission-progress-summary">
+                    0/2 βασικές προϋποθέσεις ολοκλήρωσης
+                </p>
+
+                <progress id="mission-progress-bar"
+                          value="0" max="2"
+                          aria-label="Πρόοδος βασικών προϋποθέσεων αποστολής">
+                </progress>
+
+                <ul id="mission-requirements-list"></ul>
+
+                <p id="mission-started-at"></p>
+                <p id="mission-completed-at"></p>
+                <p id="mission-duration"></p>
+
+                <button type="button" id="mission-complete-button" disabled>
+                    Ολοκλήρωση αποστολής
+                </button>
+
+                <p id="mission-completion-message"
+                   class="muted-message"
+                   role="status" aria-live="polite"></p>
+            </section>
+
             <section class="room-card" id="puzzle-card"
                      th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
                      th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
@@ -172,5 +207,6 @@
 <script th:src="@{/js/shared-state.js}" defer></script>
 <script th:src="@{/js/puzzle-submit.js}" defer></script>
 <script th:src="@{/js/nearby-object-inspection.js}" defer></script>
+<script th:src="@{/js/mission-progress.js}" defer></script>
 </body>
 </html>
