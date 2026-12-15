@@ -98,4 +98,19 @@ class SecondMissionPostgresTest {
         assertFalse(laboratoryState.attributes().containsKey("inventory.visitor-ledger"));
         assertFalse(archiveState.attributes().containsKey("inventory.lab-notebook"));
     }
+
+    @Test
+    void discardingAnActiveRunKeepsCompletedRunsAndRemovesItsGame() {
+        final MissionRun first = missionRuns.save(MissionRun.first(UUID.randomUUID(), sessionId, Instant.now()));
+        final MissionRun second = missionRuns.startNext(
+                sessionId, UUID.randomUUID(), SEALED_ARCHIVE, Instant.now()).orElseThrow();
+        games.save(new Game(sessionId, second.id()));
+
+        assertFalse(missionRuns.discardActive(first.id()));
+        assertTrue(missionRuns.discardActive(second.id()));
+
+        assertTrue(missionRuns.findById(second.id()).isEmpty());
+        assertTrue(games.findByMissionRunId(second.id()).isEmpty());
+        assertEquals(1, missionRuns.findBySessionId(sessionId).size());
+    }
 }
