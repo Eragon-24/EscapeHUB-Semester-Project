@@ -67,7 +67,7 @@ A session has at most one ACTIVE run. A run has its own game state, inventory, p
 | POST | `/game-sessions/{joinCode}/game` | Enter the game; lazily creates the game of the run | participant | `200` game state |
 | GET | `/game-sessions/{joinCode}/game` | Current game state | participant | `200` game state |
 | POST | `/game-sessions/{joinCode}/game/room` | Change room; body `{"roomId":"..."}` | participant | `200` game state, `400` unknown room, `409` completed |
-| GET | `/game-sessions/{sessionId}/mission` | Mission status | participant | `200` `{outcome, mission}` |
+| GET | `/game-sessions/{sessionId}/mission` | Mission status | participant | `200` `{sessionId, missionRunId, status, startedAt, completedAt, durationSeconds, missingRequirements}` (`status` is `IN_PROGRESS` or `COMPLETED`; `completedAt` and `durationSeconds` are `null` while in progress; `missingRequirements` is empty once completed); `404`, `409` |
 | POST | `/game-sessions/{sessionId}/mission/complete` | Complete the mission when all requirements are met | participant | `200` `{"outcome":"COMPLETED","mission":{sessionId, missionRunId, status, startedAt, completedAt, durationSeconds, missingRequirements}}`; `409` `REQUIREMENTS_NOT_MET` or `ALREADY_COMPLETED` |
 
 After completion every change to room, attributes, puzzles, items or discoveries answers `409`.
