@@ -164,7 +164,9 @@ public class MissionSelectionService {
             throw new IllegalStateException(
                     "Η τρέχουσα αποστολή έχει πρόοδο. Συνεχίστε την ή ολοκληρώστε την πριν επιλέξετε άλλη.");
         }
-        missionRuns.discardActive(run.id());
+        if (missionRuns.discardActive(run.id())) {
+            games.discardByMissionRunId(run.id());
+        }
         missionRuns.save(new MissionRun(
                 UUID.randomUUID(), sessionId, missionId, run.number(), MissionRunStatus.ACTIVE,
                 clock.instant(), null));

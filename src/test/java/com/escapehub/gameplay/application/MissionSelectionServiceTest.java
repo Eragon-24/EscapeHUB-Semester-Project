@@ -49,6 +49,9 @@ class MissionSelectionServiceTest {
     private MissionRunRepository runRepository;
 
     @Autowired
+    private GameRepository games;
+
+    @Autowired
     private CreateGameSessionService createService;
 
     @Autowired
@@ -167,6 +170,7 @@ class MissionSelectionServiceTest {
         assertEquals(second, history.get(0).missionId());
         assertEquals(unplayed.number(), history.get(0).number());
         assertTrue(runRepository.findById(unplayed.id()).isEmpty());
+        assertTrue(games.findByMissionRunId(unplayed.id()).isEmpty(), "the game of the discarded run is removed too");
         assertEquals(catalog.findById(second).orElseThrow().initialRoomId(), state().currentRoomId());
         assertEquals(GameStatus.IN_PROGRESS, state().status());
     }

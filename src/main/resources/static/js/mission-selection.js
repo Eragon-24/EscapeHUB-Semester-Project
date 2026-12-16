@@ -14,6 +14,8 @@
     const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
 
     let busy = false;
+    let knownRunId;
+    let firstLoad = true;
 
     function describe(view) {
         const chosen = view.missions.find((mission) => mission.selected);
@@ -60,7 +62,15 @@
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}`);
             }
-            render(await response.json());
+            const view = await response.json();
+            if (!firstLoad && view.runId !== knownRunId) {
+                // Another player changed the mission: the room, puzzles and routes belong to the new run.
+                window.location.reload();
+                return;
+            }
+            firstLoad = false;
+            knownRunId = view.runId;
+            render(view);
         } catch (error) {
             status.textContent = 'Δεν ήταν δυνατή η φόρτωση των αποστολών.';
         }
