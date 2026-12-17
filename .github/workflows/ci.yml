@@ -14,7 +14,8 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16
+        # Official Docker image from the AWS public mirror: no Docker Hub login or pull limit in CI.
+        image: public.ecr.aws/docker/library/postgres:16
         env:
           POSTGRES_DB: escapehub
           POSTGRES_USER: escapehub

@@ -64,6 +64,9 @@ A session has at most one ACTIVE run. A run has its own game state, inventory, p
 | GET | `/game-sessions/{sessionId}/mission-runs` | List the runs of the session | participant | `200` list of runs |
 | POST | `/game-sessions/{sessionId}/mission-runs/save` | Explicitly save the active run | creator | `200` |
 | POST | `/game-sessions/{sessionId}/mission-runs/resume` | Resume the saved run | creator | `200`, `404`/`409` |
+| GET | `/missions` | List the missions loaded from the mission catalog | authenticated | `200` list of `{id, name}` |
+| GET | `/game-sessions/{sessionId}/mission-selection` | Missions, the chosen mission, `canSelect`, `inProgress`, `completed` | participant | `200`, `403`, `404` |
+| POST | `/game-sessions/{sessionId}/mission-selection` | Choose the mission (form parameter `missionId`) | creator | `200` selection, `400` blank id, `403`, `404` unknown session or mission, `409` run in progress with another mission |
 | POST | `/game-sessions/{joinCode}/game` | Enter the game; lazily creates the game of the run | participant | `200` game state |
 | GET | `/game-sessions/{joinCode}/game` | Current game state | participant | `200` game state |
 | POST | `/game-sessions/{joinCode}/game/room` | Change room; body `{"roomId":"..."}` | participant | `200` game state, `400` unknown room, `409` completed |

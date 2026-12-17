@@ -1,6 +1,7 @@
 package com.escapehub.gameplay.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -63,5 +64,17 @@ class InMemoryMissionRunRepositoryTest {
         assertEquals(1, repository.findBySessionId(other).size());
         assertEquals(1, repository.findActiveBySessionId(other).orElseThrow().number());
         assertTrue(repository.findActiveBySessionId(UUID.randomUUID()).isEmpty());
+    }
+
+    @Test
+    void discardActiveRemovesOnlyAnActiveRun() {
+        final MissionRun first = repository.save(MissionRun.first(UUID.randomUUID(), sessionId, T0));
+        final MissionRun second = repository.startNext(sessionId, UUID.randomUUID(), T1).orElseThrow();
+
+        assertFalse(repository.discardActive(first.id()), "a completed run is history and stays");
+        assertTrue(repository.discardActive(second.id()));
+        assertFalse(repository.discardActive(second.id()));
+        assertEquals(1, repository.findBySessionId(sessionId).size());
+        assertTrue(repository.findActiveBySessionId(sessionId).isEmpty());
     }
 }
