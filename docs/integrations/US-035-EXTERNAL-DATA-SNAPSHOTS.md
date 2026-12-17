@@ -1,31 +1,42 @@
-# US-035: External data snapshots and refresh policy
+# US-035 / US-057: External data snapshots and refresh policy
 
 ## Execution scope and lifetime
 
-External puzzle snapshots are keyed by `MissionRun.id`, plus puzzle id. `MissionRun` is an implemented execution entity: a game session owns one active run at a time, and each run owns its gameplay state. Snapshots are not session-wide and are never reused by a different run, including a later run in the same session.
+External puzzle snapshots are keyed by `(mission_run_id, puzzle_id)`. `MissionRun` is the implemented execution entity: a game session owns one active run at a time, and each run owns its gameplay state, journal evidence, and external puzzle snapshots. Snapshots are never shared across runs, including a subsequent run within the same session.
 
-`PuzzleFactSnapshotService` is the application boundary. On the first request for a dynamic puzzle in a run, it asks the configured `PuzzleFactProvider` for a validated fact, then stores that immutable fact through `PuzzleFactSnapshotRepository` for subsequent prompt rendering and answer validation. The JDBC adapter uses the application's configured datasource: local development uses the already-configured H2 database, and PostgreSQL uses migration V8. The database key is `(mission_run_id, puzzle_id)`, so separate runs cannot overwrite one another. The snapshot records the source name and capture time. Failed retrieval is not cached; the existing unavailable-data behavior applies and a later request can retry. The local profile's H2 database is in-memory, so its rows are lost when the process exits; the PostgreSQL profile stores rows durably. Restoring a run and its snapshot as one save/resume operation remains outside this milestone and is deferred to US-038/US-039.
+`PuzzleFactSnapshotService` is the application boundary wrapping the reliability-protected `PuzzleFactProvider` (`ResilientPuzzleFactProvider` -> `CompositePuzzleFactProvider` -> Wikidata and correlated Wikidata + Open Library adapters):
+
+- On the first prompt lookup or answer submission for a dynamic puzzle in a `MissionRun`, `PuzzleFactSnapshotService` queries the provider for a validated `PuzzleFact` and persists it once via `PuzzleFactSnapshotRepository.saveIfAbsent(...)`.
+- Subsequent prompt renders (`PuzzlePromptService`) and answer validations (`SubmitPuzzleAnswerService`) for the same `(mission_run_id, puzzle_id)` reuse the stored snapshot without calling external APIs again.
+- `JdbcPuzzleFactSnapshotRepository` persists snapshots to the active application datasource:
+    - **PostgreSQL profile (`postgres`):** durable storage in table `puzzle_fact_snapshot` created by Flyway migration `V8__create_puzzle_fact_snapshot.sql` with primary key `(mission_run_id, puzzle_id)` and foreign key `mission_run_id REFERENCES mission_run(id) ON DELETE CASCADE`. Snapshots survive application and container restarts alongside the `MissionRun` state.
+    - **Local profile (`local`):** uses the configured in-memory H2 database (cleared on process exit).
+- **Failed lookups are never cached:** if an external API fails, times out, is rate-limited, returns invalid data, or fails cross-source correlation, `PuzzleFactUnavailableException` is thrown (HTTP `503`), no row is written to `puzzle_fact_snapshot`, gameplay state remains untouched, and a later attempt can retry once the provider recovers.
 
 ## Field classification
 
-For the configured Wikidata puzzle, all provider values used by gameplay are puzzle-critical:
+All provider values currently consumed by dynamic puzzles are puzzle-critical and snapshotted per `MissionRun`:
 
-| Value | Use | Policy |
-| --- | --- | --- |
-| Entity label and clue property (currently element symbol) | Render the clue shown to players | Snapshot per mission run |
-| Answer property (currently atomic number) | Validate the submitted answer | Snapshot per mission run |
-| Rendered prompt derived from the label and clue | Present the same puzzle clue during the run | Snapshot per mission run |
-| Source name and capture time | Diagnostics/reproducibility only; not exposed as gameplay state | Captured with snapshot |
+| Dynamic puzzle | External source(s) | Captured puzzle-critical values | Policy |
+| --- | --- | --- | --- |
+| `element-record` | Wikidata (`WikidataElementFactProvider`) | Rendered prompt (entity label + clue property, e.g. Iron / Fe) and validated answer (e.g. atomic number `26`) | Immutable snapshot per `MissionRun` |
+| `archive-record` | Wikidata + Open Library (`CorrelatedArchiveFactProvider`) | Rendered prompt (Wikidata title + Open Library work ID & title) and verified publication year (e.g. `1859`) | Immutable snapshot per `MissionRun` |
+| Metadata (`source`, `captured_at`) | Internal diagnostic fields | Provider identifier and capture timestamp | Stored with snapshot for diagnostics/reproducibility; never exposed as gameplay state |
 
-This demo currently consumes no refreshable, non-critical external gameplay fields. Therefore there is no periodic or per-request refresh of Wikidata values. A new mission run is the refresh boundary and captures the then-current provider response. If non-critical external information is added later, it must be represented separately from `PuzzleFact`, fetched fresh per request (no longer than the request), and must not feed answer validation, puzzle state, or route progression.
+EscapeHub currently consumes no refreshable, non-critical external gameplay fields. There is no background or per-request refresh within an active run; starting a new `MissionRun` is the sole refresh boundary and captures the then-current validated external response. If non-critical external information is introduced in the future, it must remain separate from `PuzzleFact` and `puzzle_fact_snapshot` and must never influence answer validation or progression.
 
-## Guarantees and limitations
+## Guarantees and acceptance verification
 
-- The puzzle-list endpoint and answer-submission service both resolve the active run id and use its snapshot.
-- A provider change after capture cannot change the clue or accepted answer during that run.
-- A changed provider response can be captured by a new run without sharing data with the previous run.
-- Refreshable information, if introduced under the policy above, cannot mutate the puzzle snapshot or gameplay state.
-- Snapshot records use the configured database; in local mode, H2 itself is in-memory and cleared on process exit.
-- PostgreSQL snapshots are durable, but a full save/resume workflow that restores the matching run and gameplay state is deferred to US-038 and US-039.
+- **Run-scoped immutability:** A provider change or outage after capture cannot alter the prompt or accepted answer during the active `MissionRun`.
+- **Cross-run isolation & refresh:** A different `MissionRun` captures its own fresh snapshot without modifying earlier runs.
+- **No state corruption on API failure:** Provider outages, timeouts, malformed payloads, and correlation mismatches leave `GameState`, published events, and `puzzle_fact_snapshot` unchanged.
+- **Bounded reliability policy (US-034):** All external calls share finite connect/read/total deadlines, bounded `GET` retries with capped exponential backoff, per-host rate limiting (`RequestThrottle`), safe logging without secrets/payloads, and descriptive `User-Agent` headers.
 
-Tests use a changing provider fixture and an isolated H2 database to verify snapshot stability across service instances, source/capture metadata, and a distinct capture for a different run.
+All automated acceptance tests use stubs, fixtures, or local stub HTTP servers and never call live external APIs:
+
+| Test class | Acceptance coverage |
+| --- | --- |
+| `PuzzleFactSnapshotServiceTest` | Snapshot stability within a run, source/capture metadata, distinct capture across runs (`element-record`) |
+| `ExternalDataSnapshotAcceptanceTest` | End-to-end `MissionRun` snapshot immutability, cross-run refresh, and non-caching/state safety on failure for correlated `archive-record` (Wikidata + Open Library) |
+| `ExternalFailureKeepsGameStateTest`, `ExternalFailureMissionScenarioTest` | Provider outage, timeout, malformed payload, and slow source do not mutate gameplay state or block mission completion |
+| `ExternalApiFailureSimulationTest`, `ResilientRequestInterceptorTest`, `RequestThrottleTest`, `ExternalApiPropertiesTest`, `ExternalApiWiringTest` | Connect/read/total deadlines, bounded retries, per-host rate limiting, `User-Agent`, safe diagnostics, and Spring wiring |
