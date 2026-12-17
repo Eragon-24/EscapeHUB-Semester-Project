@@ -96,6 +96,8 @@ The full list of endpoints is in the **[API reference](docs/api/API-REFERENCE.md
 - Gameplay: [US-043 second mission](docs/gameplay/US-043-SECOND-MISSION.md), [US-044 MVP requirements audit](docs/gameplay/US-044-MVP-GAMEPLAY-REQUIREMENTS-AUDIT.md)
 - Integrations: [US-032 Wikidata](docs/integrations/US-032-WIKIDATA.md), [US-033 correlated archive](docs/integrations/US-033-CORRELATED-ARCHIVE.md), [US-034 reliability](docs/integrations/US-034-EXTERNAL-API-RELIABILITY.md), [US-035 snapshots](docs/integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md)
 - Testing: [US-045 critical scenarios](docs/testing/US-045-CRITICAL-SCENARIOS.md), [US-046 mutation testing](docs/testing/US-046-MUTATION-TESTING.md)
+- Process: [Definition of Done](docs/process/DEFINITION_OF_DONE.md), [AI usage log](docs/process/AI-USAGE-LOG.md)
+- Architecture decisions: [ADR-001 configurable missions](docs/decisions/ADR-001-CONFIGURATION-BASED-MISSIONS.md), [ADR-002 external data snapshots](docs/decisions/ADR-002-EXTERNAL-DATA-SNAPSHOTS.md)
 - [Contribution workflow](CONTRIBUTING.md)
 
 ## Configuring missions and rooms

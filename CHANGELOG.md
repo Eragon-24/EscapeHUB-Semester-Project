@@ -6,6 +6,8 @@ All notable changes to EscapeHub are documented here, newest first. Versions are
 
 ## [v0.1.7] – (date of the release tag)
 Final release candidate; verified with the [release verification checklist](docs/release/RELEASE-VERIFICATION.md) (US-058). Changes since v0.1.6:
+## [Unreleased] – changes on `main` after v0.1.6
+- Engineering process artifacts (US-053): published Definition of Done, sprint AI usage log and accepted ADRs for configurable missions and external data snapshots.
 - Mission progress and completion interface (US-049).
 - Open Library publication-year fix (duplicate external source).
 - Project documentation refresh and API reference (US-052): README, `docs/api/API-REFERENCE.md`, this changelog.
