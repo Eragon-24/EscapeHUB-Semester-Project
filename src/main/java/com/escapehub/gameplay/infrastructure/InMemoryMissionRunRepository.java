@@ -98,4 +98,14 @@ public class InMemoryMissionRunRepository implements MissionRunRepository {
         runs.put(next.id(), next);
         return Optional.of(next);
     }
+
+    @Override
+    public synchronized boolean discardActive(final UUID runId) {
+        final MissionRun run = runs.get(runId);
+        if (run == null || run.status() != MissionRunStatus.ACTIVE) {
+            return false;
+        }
+        runs.remove(runId);
+        return true;
+    }
 }

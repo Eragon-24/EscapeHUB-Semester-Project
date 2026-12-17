@@ -26,6 +26,7 @@ public class InMemoryMissionCatalog implements MissionCatalog {
 
     private static final Pattern ID = Pattern.compile("[a-z0-9-]{1,32}");
 
+    // Keeps the configured order, so the missions are offered to players in a stable order (US-048).
     private final Map<String, MissionDefinition> missions;
 
     public InMemoryMissionCatalog(
@@ -49,7 +50,7 @@ public class InMemoryMissionCatalog implements MissionCatalog {
             }
         }
 
-        missions = Map.copyOf(loaded);
+        missions = java.util.Collections.unmodifiableMap(loaded);
     }
 
     private MissionDefinition convert(final MissionCatalogProperties.Mission configured) {

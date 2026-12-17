@@ -28,4 +28,9 @@ public class InMemoryGameRepository implements GameRepository {
     public synchronized Optional<Game> findByMissionRunId(final UUID missionRunId) {
         return Optional.ofNullable(gamesByRun.get(missionRunId));
     }
+
+    @Override
+    public synchronized void discardByMissionRunId(final UUID missionRunId) {
+        gamesByRun.remove(missionRunId);
+    }
 }
