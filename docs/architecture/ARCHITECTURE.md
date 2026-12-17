@@ -38,6 +38,9 @@ Wikidata and Open Library are the integrated sources. External calls must be mad
 
 Puzzle-critical external facts are captured by the application-level snapshot service and stored through JDBC per `MissionRun`; refresh policy and database lifetime are documented in [US-035](../integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md).
 
+The implementation decisions are recorded in [ADR-001](../decisions/ADR-001-CONFIGURATION-BASED-MISSIONS.md)
+for configurable missions and [ADR-002](../decisions/ADR-002-EXTERNAL-DATA-SNAPSHOTS.md) for external data snapshots.
+
 ## Security
 
 Spring Security protects the application: form login, BCrypt password hashing, CSRF protection and authenticated access to every gameplay endpoint; participation in a session is checked in the application services. Public paths and the response conventions are listed in the [API reference](../api/API-REFERENCE.md). The application has not had a production security review.
