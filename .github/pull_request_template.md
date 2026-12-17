@@ -18,6 +18,7 @@ Closes #
 - [ ] No AI was used.
 - [ ] AI was used. Purpose:
 - How was the result verified?
+- [ ] I reviewed and verified the AI-generated result against the acceptance criteria and implementation.
 
 ## Review notes
 

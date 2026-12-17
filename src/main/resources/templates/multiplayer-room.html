@@ -139,6 +139,19 @@
                 <div id="routes-list"></div>
             </section>
 
+            <section class="room-card" id="mission-selection-card"
+                     th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
+                     th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
+
+                <h2>Επιλογή αποστολής (US-048)</h2>
+
+                <p id="mission-selection-status" class="muted-message" role="status" aria-live="polite">
+                    Φόρτωση αποστολών...
+                </p>
+                <ul id="mission-selection-list"></ul>
+                <p id="mission-selection-message" role="status" aria-live="polite"></p>
+            </section>
+
             <section class="room-card" id="mission-progress-card"
                      th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
                      th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
@@ -208,5 +221,6 @@
 <script th:src="@{/js/puzzle-submit.js}" defer></script>
 <script th:src="@{/js/nearby-object-inspection.js}" defer></script>
 <script th:src="@{/js/mission-progress.js}" defer></script>
+<script th:src="@{/js/mission-selection.js}" defer></script>
 </body>
 </html>
