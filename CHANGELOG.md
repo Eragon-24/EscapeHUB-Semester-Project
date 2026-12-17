@@ -2,11 +2,14 @@
 
 All notable changes to EscapeHub are documented here, newest first. Versions are Git tags; the Docker image `ghcr.io/eragon-24/escapehub` is published for each `vX.Y.Z` tag. Entries reference user stories (US-nnn). Format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] – changes on `main` after v0.1.6
+## [Unreleased]
+
+## [v0.1.7] – (date of the release tag)
+Final release candidate; verified with the [release verification checklist](docs/release/RELEASE-VERIFICATION.md) (US-058). Changes since v0.1.6:
 - Mission progress and completion interface (US-049).
-- Mission catalog and mission selection: the session creator chooses the mission, all members see it (US-048).
 - Open Library publication-year fix (duplicate external source).
 - Project documentation refresh and API reference (US-052): README, `docs/api/API-REFERENCE.md`, this changelog.
+- Standalone distribution now defaults to image tag `v0.1.7`; release verification checklist (US-058).
 
 ## [v0.1.6] – 2026-12-10
 - Standalone Docker Compose distribution (`distribution/`) and GHCR publish workflow, with Docker build and Compose verification on pull requests (US-047).
