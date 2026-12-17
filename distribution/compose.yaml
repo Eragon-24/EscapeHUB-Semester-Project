@@ -15,7 +15,7 @@ services:
       retries: 10
 
   app:
-    image: ${ESCAPEHUB_IMAGE:-ghcr.io/eragon-24/escapehub}:${ESCAPEHUB_VERSION:-v0.1.6}
+    image: ${ESCAPEHUB_IMAGE:-ghcr.io/eragon-24/escapehub}:${ESCAPEHUB_VERSION:-v0.1.7}
     restart: unless-stopped
     depends_on:
       db:

@@ -36,7 +36,7 @@ The complete, up-to-date runbook (configure `.env`, `docker compose pull`, `up -
 ```bash
 cd distribution
 cp .env.example .env        # PowerShell: Copy-Item .env.example .env
-# edit .env: set ESCAPEHUB_VERSION (for example v0.1.6) and a strong POSTGRES_PASSWORD
+# edit .env: set ESCAPEHUB_VERSION (for example v0.1.7) and a strong POSTGRES_PASSWORD
 docker compose pull
 docker compose up -d
 ```
@@ -90,9 +90,10 @@ The full list of endpoints is in the **[API reference](docs/api/API-REFERENCE.md
 - [API reference](docs/api/API-REFERENCE.md) – endpoints, methods, authentication/authorization, responses
 - [Changelog](CHANGELOG.md) – versions and important changes
 - [Docker Compose distribution](distribution/README.md) – run without IntelliJ
+- [Release verification checklist](docs/release/RELEASE-VERIFICATION.md) – tagging and clean-deployment check (US-058)
 - [Architecture](docs/architecture/ARCHITECTURE.md) and [database model](docs/architecture/DATABASE_MODEL_DRAFT.md)
 - [ADR template](docs/decisions/ADR-TEMPLATE.md)
-- Gameplay: [US-043 second mission](docs/gameplay/US-043-SECOND-MISSION.md), [US-048 mission selection](docs/gameplay/US-048-MISSION-SELECTION.md), [US-044 MVP requirements audit](docs/gameplay/US-044-MVP-GAMEPLAY-REQUIREMENTS-AUDIT.md)
+- Gameplay: [US-043 second mission](docs/gameplay/US-043-SECOND-MISSION.md), [US-044 MVP requirements audit](docs/gameplay/US-044-MVP-GAMEPLAY-REQUIREMENTS-AUDIT.md)
 - Integrations: [US-032 Wikidata](docs/integrations/US-032-WIKIDATA.md), [US-033 correlated archive](docs/integrations/US-033-CORRELATED-ARCHIVE.md), [US-034 reliability](docs/integrations/US-034-EXTERNAL-API-RELIABILITY.md), [US-035 snapshots](docs/integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md)
 - Testing: [US-045 critical scenarios](docs/testing/US-045-CRITICAL-SCENARIOS.md), [US-046 mutation testing](docs/testing/US-046-MUTATION-TESTING.md)
 - Process: [Definition of Done](docs/process/DEFINITION_OF_DONE.md), [AI usage log](docs/process/AI-USAGE-LOG.md)
