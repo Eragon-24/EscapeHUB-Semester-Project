@@ -21,7 +21,7 @@ Both the EscapeHub application and PostgreSQL run inside Docker containers on a 
      ```
 
 2. **Configure `.env`**:
-   - Set `ESCAPEHUB_VERSION` to the published release tag you want to run (for example `v0.1.6`).
+   - Set `ESCAPEHUB_VERSION` to the published release tag you want to run (for example `v0.1.7`).
    - Change `POSTGRES_PASSWORD` to a strong password.
    - Optionally change `APP_PORT` if port `8080` is already in use on your machine.
 
@@ -75,7 +75,7 @@ Both the EscapeHub application and PostgreSQL run inside Docker containers on a 
 
 ## Upgrading to a New Version
 
-1. Update `ESCAPEHUB_VERSION` in `.env` to the new release tag (matching a Git tag such as `v0.1.7`).
+1. Update `ESCAPEHUB_VERSION` in `.env` to the new release tag (matching a Git tag such as `v0.1.8`).
 2. Pull the new image and recreate the application container:
    ```bash
    docker compose pull

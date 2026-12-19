@@ -24,4 +24,13 @@ public interface GameRepository {
      * @return the game, if the run has one yet
      */
     Optional<Game> findByMissionRunId(UUID missionRunId);
+
+    /**
+     * Removes the game of a run that was discarded (US-048). Storage that deletes the game together with its run,
+     * like the PostgreSQL foreign keys, needs nothing more, so the default does nothing.
+     *
+     * @param missionRunId the discarded run
+     */
+    default void discardByMissionRunId(final UUID missionRunId) {
+    }
 }

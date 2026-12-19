@@ -2,97 +2,109 @@
 
 **Collaborative mystery missions platform with open data.**
 
-This repository contains the IntelliJ-ready project for the Software Engineering semester project.
+EscapeHub is a web application (Spring Boot + Thymeleaf) in which registered players create a game session, share a join code and solve the puzzles of an escape-room mission together in real time. Progress is authoritative on the server and is broadcast to all participants.
 
-> Current status: V0.1.0 (US-001–US-006) is preserved as the first playable release. This branch also includes game sessions, shared progress, and the US-024 shared exit-unlock flow.
+## What EscapeHub does today
 
-## Proposed stack
+- **Accounts and login:** registration (`/register`) and form login (`/login`); passwords are stored hashed (BCrypt).
+- **Multiplayer sessions:** an authenticated player creates a session (six-character join code); others join with the code. Only participants can see or change a session.
+- **Mission runs:** a session has at most one active mission run. A run can be saved and resumed, and every run keeps its own game state, inventory, puzzles and evidence.
+- **Configurable missions:** missions are defined in `application.yml` (`escapehub.missions.definitions`) and validated at startup. Two missions exist: `laboratory` and `sealed-archive` (see [US-043](docs/gameplay/US-043-SECOND-MISSION.md)).
+- **Gameplay:** rooms and room changes, collectable items and inventory, item use on interaction points, text-answer and ordered-action puzzles, branch routes with discoveries (US-036), a shared exit-unlock rule, and a shared evidence journal.
+- **Mission completion:** a mission is completed through `POST /game-sessions/{id}/mission/complete` once its requirements are met; the duration is recorded and further gameplay changes are rejected (`409`).
+- **Real time:** updates are pushed to participants over Server-Sent Events.
+- **Open data:** puzzle facts can come from Wikidata and Open Library, fetched server-side with timeouts/retries and stored as stable snapshots per mission run ([US-032](docs/integrations/US-032-WIKIDATA.md), [US-034](docs/integrations/US-034-EXTERNAL-API-RELIABILITY.md), [US-035](docs/integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md)).
 
-- Java 25 LTS
-- Spring Boot 4.1.2
-- IntelliJ IDEA
-- Maven
-- Thymeleaf, HTML, CSS and JavaScript
-- PostgreSQL (target database)
-- Spring Data JPA / Hibernate
-- Flyway
-- JUnit, Mockito and Spring Boot Test
-- Checkstyle
-- GitHub Actions
-- Docker / Docker Compose
+Not part of the product: a public team-management UI/API (the `team` module contains domain code only) and mission selection through the API (a new run uses the configured default mission).
 
-These are the current project proposals. Confirm the final choices with the team and instructor before treating them as approved decisions.
+## Technology
 
-## Open in IntelliJ IDEA
+Java 25, Spring Boot 4.1.2, Maven (wrapper included), Thymeleaf/HTML/CSS/JavaScript, Spring Security, Spring Data JPA/JDBC, Flyway, PostgreSQL 18 (H2 in-memory for local development), JUnit/Mockito/Spring Boot Test, Checkstyle, PIT (optional mutation testing), GitHub Actions, Docker / Docker Compose.
 
-1. Install a JDK 25 distribution.
-2. Extract/clone this repository to a normal local folder.
-3. In IntelliJ IDEA choose **File → Open** and select the folder containing `pom.xml` (or open `pom.xml`).
-4. When IntelliJ asks, choose **Open as Project** and allow Maven to load dependencies.
-5. Open **File → Project Structure → Project** and set Project SDK to JDK 25 and language level to 25.
-6. Open `src/main/java/com/escapehub/EscapeHubApplication.java` and run `EscapeHubApplication`.
-7. Visit `http://localhost:8080`.
+## Ways to run EscapeHub
 
-The default `local` profile uses an in-memory H2 database and does not require Docker/PostgreSQL for the initial skeleton.
+| Goal | Use | Needs |
+|---|---|---|
+| Just try the released application | **[Docker Compose distribution](distribution/README.md)** (published image from GHCR) | Docker only |
+| Develop with the fastest start | IntelliJ, `local` profile (in-memory H2) | JDK 25 |
+| Develop against PostgreSQL | IntelliJ, `postgres` profile + `docker compose up -d db` | JDK 25, Docker |
 
-## Browser room and shared gameplay state
+### Run with Docker Compose (no JDK, Maven or IntelliJ needed)
 
-The branch provides a browser-based room view and the first game-session creation use case:
+The complete, up-to-date runbook (configure `.env`, `docker compose pull`, `up -d`, `ps`, `logs`, stop/reset, upgrade) is in **[distribution/README.md](distribution/README.md)**. In short:
 
-- `GET /multiplayer-room`: browser room layout for **US-014**.
-- `POST /game-sessions`: creates a session for the authenticated user and displays its six-character join code (**US-011**).
-- The **US-024** exit unlock is based on server-validated puzzle completion, collected items, and required route findings in the session's shared game state.
-- `PostgresGameRepository` (profile `postgres`) persists the game state, including solved puzzles, collected items and the exit state (migration `V4`). The default `local` profile keeps it in memory.
-- Active mission runs can be explicitly saved and resumed with `POST /game-sessions/{sessionId}/mission-runs/save`
-  and `POST /game-sessions/{sessionId}/mission-runs/resume`. The snapshot contains room, inventory, puzzles,
-  choices/unlocked routes and evidence; the `postgres` profile restores it from durable storage after restart.
-- With the default `local` profile all data is in memory and is lost when the server restarts.
-- The existing `GET /room` page and its V0.1 notebook interaction remain available; it links to the new room view.
+```bash
+cd distribution
+cp .env.example .env        # PowerShell: Copy-Item .env.example .env
+# edit .env: set ESCAPEHUB_VERSION (for example v0.1.7) and a strong POSTGRES_PASSWORD
+docker compose pull
+docker compose up -d
+```
 
-Session participants share one authoritative game state. Puzzle answers are validated by the server, and the laboratory exit unlocks after the chest/key and power control-panel puzzles are complete and the team has made the `archive-drawer` and `power-security-log` discoveries on the `archive` and `power` routes. The exit state is included in session snapshots and broadcast to connected participants over Server-Sent Events. Clients cannot write puzzle progress, route discoveries or the exit-unlocked state through the generic shared-state endpoint.
+Then open <http://localhost:8080> (health: <http://localhost:8080/actuator/health>).
 
-Room item IDs and their UI display names are configured under `escapehub.game-items.rooms` in `application.yml`, grouped by room ID. Add another room as a sibling of `abandoned-laboratory` and list each item ID with its display name.
+### Run in IntelliJ IDEA (local profile, no database needed)
 
-With the default `local` profile gameplay state is in memory and is cleared when the server restarts; with the `postgres` profile it persists across restarts. The room layout can be opened over a trusted local network when the local profile binds to `0.0.0.0:8080`; do not configure router port forwarding.
+1. Install a JDK 25 distribution and clone this repository to a normal local folder.
+2. In IntelliJ choose **File → Open**, select the folder containing `pom.xml` and **Open as Project**; let Maven load the dependencies.
+3. In **File → Project Structure → Project** set the SDK and language level to 25.
+4. Run `src/main/java/com/escapehub/EscapeHubApplication.java`.
+5. Open <http://localhost:8080>, register an account at `/register`, log in and create a session.
 
-Session creation requires an authenticated principal. The UI exposes the create-session action after the authentication work (US-007/US-008) is integrated.
+The default `local` profile keeps all data in memory (lost on restart) and binds to `0.0.0.0:8080` so the room can be opened on a trusted local network; do not configure router port forwarding.
 
-## Run with PostgreSQL
+### Run in IntelliJ with PostgreSQL (persistent data)
 
-1. Copy `.env.example` to `.env` and change the local database password.
-2. Start the database:
+1. Copy `.env.example` to `.env` and replace the placeholder password with your own local value.
+2. Start only the database container (the root `compose.yaml` defines just `db`):
 
    ```bash
    docker compose up -d db
    ```
 
-3. In IntelliJ open **Run → Edit Configurations**, select `EscapeHubApplication` and add these environment variables (replace the password with the value used in `.env`):
+3. In IntelliJ open **Run → Edit Configurations**, select `EscapeHubApplication` and add these environment variables (use the password from your `.env`):
 
    ```text
    SPRING_PROFILES_ACTIVE=postgres
    DB_URL=jdbc:postgresql://localhost:5432/escapehub
    DB_USERNAME=escapehub
-   DB_PASSWORD=your-local-password
+   DB_PASSWORD=<your-local-password>
    ```
 
-   Note: Docker Compose reads `.env` automatically; IntelliJ does not automatically import that file unless a separate plugin is configured. For this skeleton, set the variables in the Run Configuration as shown.
-4. Run the application from IntelliJ.
+   IntelliJ does not import `.env` automatically, so set the variables in the Run Configuration. Flyway applies the migrations on startup (`ddl-auto: validate`).
+4. Run the application.
 
-To stop the database:
+Stop the database with `docker compose down`; add `-v` to also delete its volume (destructive).
 
-```bash
-docker compose down
-```
+## Using the application
 
-To delete the local database volume as well (destructive):
+1. Register at `/register`, then log in at `/login`.
+2. Create a session (`POST /game-sessions`, button in the UI) and share the join code, or join with a code (`POST /game-sessions/join`).
+3. The session creator starts a mission run; participants enter the room (`/multiplayer-room?session=<joinCode>`), inspect and collect items, solve puzzles, make route discoveries and keep evidence in the journal.
+4. When the requirements are met the mission is completed and its duration is shown.
 
-```bash
-docker compose down -v
-```
+The full list of endpoints is in the **[API reference](docs/api/API-REFERENCE.md)**.
 
-## Branch routes (US-036)
+## Documentation
 
-The laboratory mission configures three routes. Every route can be started at any time; its second discovery needs progress made elsewhere, and the final objective needs the last discovery of all three. Routes, discoveries, their requirements, and objective discovery IDs live under `escapehub.missions.definitions[].route-map` in `application.yml`. New missions can define their own route maps there without changes to the gameplay code.
+- [API reference](docs/api/API-REFERENCE.md) – endpoints, methods, authentication/authorization, responses
+- [Changelog](CHANGELOG.md) – versions and important changes
+- [Docker Compose distribution](distribution/README.md) – run without IntelliJ
+- [Release verification checklist](docs/release/RELEASE-VERIFICATION.md) – tagging and clean-deployment check (US-058)
+- [Architecture](docs/architecture/ARCHITECTURE.md) and [database model](docs/architecture/DATABASE_MODEL_DRAFT.md)
+- [ADR template](docs/decisions/ADR-TEMPLATE.md)
+- Gameplay: [US-043 second mission](docs/gameplay/US-043-SECOND-MISSION.md), [US-044 MVP requirements audit](docs/gameplay/US-044-MVP-GAMEPLAY-REQUIREMENTS-AUDIT.md)
+- Integrations: [US-032 Wikidata](docs/integrations/US-032-WIKIDATA.md), [US-033 correlated archive](docs/integrations/US-033-CORRELATED-ARCHIVE.md), [US-034 reliability](docs/integrations/US-034-EXTERNAL-API-RELIABILITY.md), [US-035 snapshots](docs/integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md)
+- Testing: [US-045 critical scenarios](docs/testing/US-045-CRITICAL-SCENARIOS.md), [US-046 mutation testing](docs/testing/US-046-MUTATION-TESTING.md)
+- Process: [Definition of Done](docs/process/DEFINITION_OF_DONE.md), [AI usage log](docs/process/AI-USAGE-LOG.md)
+- Architecture decisions: [ADR-001 configurable missions](docs/decisions/ADR-001-CONFIGURATION-BASED-MISSIONS.md), [ADR-002 external data snapshots](docs/decisions/ADR-002-EXTERNAL-DATA-SNAPSHOTS.md)
+- [Contribution workflow](CONTRIBUTING.md)
+
+## Configuring missions and rooms
+
+Missions, rooms, puzzles and routes are data-driven under `escapehub.missions.definitions`, `escapehub.puzzles` and `escapehub.game-items.rooms` in `src/main/resources/application.yml`; the application refuses to start on an invalid definition. A new mission therefore needs configuration, not new gameplay code.
+
+Branch routes of the `laboratory` mission (US-036): every route can be started at any time; its second discovery needs progress made elsewhere, and the final objective needs the last discovery of all three routes.
 
 | Route | First discovery (always open) | Second discovery | Needs |
 |---|---|---|---|
@@ -100,80 +112,58 @@ The laboratory mission configures three routes. Every route can be started at an
 | `chemistry` | `chemistry-residue` | `chemistry-formula` | `chemistry-residue`, `archive-logbook` |
 | `power` | `power-fuse-box` | `power-security-log` | `power-fuse-box`, solved `chest` puzzle |
 
-- Discoveries are stored in the game of the active mission run (`progress.routes.*` attributes), so a new run starts empty and earlier runs keep theirs. No new database migration is needed.
-- Puzzle route IDs and stage discovery requirements are validated against that mission's configured route map; the chest is associated with `archive`, not a separate `cabinet` route.
-- Only the server records them: the generic shared-state endpoint refuses `progress.*` keys, a locked discovery is answered with `409` and changes nothing, and non-participants get `403`.
-- The finding of a discovery is sent to the players only after it is made.
-- The exit requires `archive-drawer` and `power-security-log`, which belong to different routes; the separate US-036 final objective still requires its configured discoveries from all three routes.
-
-## Initial endpoints
-
-- Landing page: `GET /`
-- Original V0.1 room: `GET /room`
-- Browser room view: `GET /multiplayer-room`
-- Create game session: `POST /game-sessions`
-- Submit a puzzle answer: `POST /game-sessions/{sessionId}/puzzles/{puzzleId}/answer`
-- Subscribe to shared session updates: `GET /game-sessions/{sessionId}/events`
-- Branch routes of the active mission run (US-036): `GET /game-sessions/{sessionId}/routes`
-- Make a discovery on a route: `POST /game-sessions/{sessionId}/routes/{routeId}/discoveries/{discoveryId}`
-- Basic API check: `GET /api/v1/health`
-- Spring Boot health: `GET /actuator/health`
+Discoveries are stored per mission run; only the server records them (the generic shared-state endpoint refuses `progress.*` keys, a locked discovery answers `409`, non-participants get `403`).
 
 ## Project structure
 
 ```text
 src/main/java/com/escapehub/
-  config/       shared application configuration
-  home/         initial landing page and health endpoint
-  user/         accounts and authentication
-  team/         teams and memberships
+  config/       security and shared application configuration
+  home/         landing page and health endpoint
+  user/         registration, login, accounts
+  team/         team domain code (no web layer yet)
   mission/      mission catalogue and definitions
-  gameplay/     game sessions, room views and gameplay use cases
+  gameplay/     sessions, mission runs, rooms, inventory, shared state
   puzzle/       puzzle rules and validation
-  evidence/     evidence definitions and collected evidence
+  evidence/     evidence journal
   progress/     mission, route and puzzle progress
-  integration/  external API clients and snapshots
+  integration/  external API clients, reliability and snapshots
   common/       shared technical concerns
+src/main/resources/
+  application*.yml   configuration and mission definitions
+  db/migration/      Flyway migrations (V1–V11)
+  templates/, static/ Thymeleaf views and assets
+distribution/        standalone Docker Compose distribution
+docs/                architecture, API, gameplay, integration, testing docs
 ```
 
-Feature modules are organized into `web`, `application`, `domain` and `infrastructure` packages (or focused integration subpackages).
+Feature modules are organized into `web`, `application`, `domain` and `infrastructure` packages.
 
 ## Build and tests
 
-Run the Maven Wrapper from the repository root:
-
-```powershell
-.\mvnw.cmd test
-.\mvnw.cmd verify
+```bash
+./mvnw test      # PowerShell: .\mvnw.cmd test
+./mvnw verify    # tests + Checkstyle
 ```
 
-The verification lifecycle runs tests and Checkstyle. The Checkstyle engine is explicitly pinned to a Java 25-compatible release.
+Tests that need PostgreSQL run only when `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` are set. Automated tests use stubs and fixtures, never live public APIs.
 
-Mutation testing is scoped to the puzzle, gameplay, mission-catalog and evidence packages. Run it with:
+Mutation testing is optional and not part of the default build:
 
-```powershell
-.\mvnw.cmd -Pmutation-testing test-compile org.pitest:pitest-maven:mutationCoverage
+```bash
+./mvnw -Pmutation-testing test-compile org.pitest:pitest-maven:mutationCoverage
 ```
 
-The HTML report is written under `target/pit-reports/`. See the [US-046 mutation testing report](docs/testing/US-046-MUTATION-TESTING.md) for scope and results. On Windows, PIT's forked test process may fail to load classes when the checkout path contains non-ASCII characters; the report records the workaround used here. Mutation testing is intentionally not part of the default build.
+The report is written to `target/pit-reports/`; see the [US-046 report](docs/testing/US-046-MUTATION-TESTING.md).
 
-## Important implementation notes
+## CI and releases
 
-- The security configuration is intentionally permissive in the initial scaffold. It is not production-ready. Implement and test authentication and authorization before adding real user operations.
-- Database changes are added as new Flyway migrations in `src/main/resources/db/migration`; never edit a migration that has already been applied.
-- Do not put API keys, passwords or `.env` files in Git.
-- Keep mission definitions data-driven so another small mission can be added without copying core domain logic.
-- Automated tests must use mocks/stubs/fixtures rather than depending on live public APIs.
+`.github/workflows/ci.yml` builds, tests and runs Checkstyle. `.github/workflows/docker-publish.yml` verifies the Docker build and the Compose stack on pull requests and publishes `ghcr.io/eragon-24/escapehub` for each `vX.Y.Z` tag. See the [changelog](CHANGELOG.md) for released versions.
 
-## Documentation
+## Security notes
 
-- [Initial architecture](docs/architecture/ARCHITECTURE.md)
-- [Database model draft](docs/architecture/DATABASE_MODEL_DRAFT.md)
-- [ADR template](docs/decisions/ADR-TEMPLATE.md)
-- [US-045 critical scenarios and tests](docs/testing/US-045-CRITICAL-SCENARIOS.md)
-- [US-034 external API reliability](docs/integrations/US-034-EXTERNAL-API-RELIABILITY.md)
-- [US-032 Wikidata integration](docs/integrations/US-032-WIKIDATA.md)
-- [US-035 external data snapshots](docs/integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md)
-- [US-046 mutation testing](docs/testing/US-046-MUTATION-TESTING.md)
-- [Contribution workflow](CONTRIBUTING.md)
-- [US-045 critical scenarios and tests](docs/testing/US-045-CRITICAL-SCENARIOS.md)
+- All pages and APIs except the public ones listed in the [API reference](docs/api/API-REFERENCE.md#authentication-and-authorization) require a logged-in user; session data is only available to the participants of that session.
+- CSRF protection is enabled for form and `POST`/`PUT`/`DELETE` requests.
+- The application has not had a production security review; run it on trusted networks.
+- Never commit API keys, passwords or `.env` files. `.env.example` files contain placeholders only; set your own strong database password.
+- Database changes are new Flyway migrations in `src/main/resources/db/migration`; never edit an applied migration.

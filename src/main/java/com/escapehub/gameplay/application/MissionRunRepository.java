@@ -58,4 +58,13 @@ public interface MissionRunRepository {
             UUID nextRunId,
             String missionId,
             Instant now);
+
+    /**
+     * Removes the active run of a session that was never played (US-048), so that choosing another mission
+     * does not leave an empty run behind. The data owned by the run goes with it.
+     *
+     * @param runId the active run to remove
+     * @return true when an active run was removed
+     */
+    boolean discardActive(UUID runId);
 }

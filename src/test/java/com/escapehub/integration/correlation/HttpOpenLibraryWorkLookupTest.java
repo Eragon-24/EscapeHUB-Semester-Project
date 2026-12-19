@@ -1,4 +1,3 @@
-
 package com.escapehub.integration.correlation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -62,7 +61,7 @@ class HttpOpenLibraryWorkLookupTest {
     }
 
     @Test
-    void fallsBackToSearchApiWhenWorkHasNoFirstPublishDate() {
+    void usesSearchApiWhenWorkHasNoFirstPublishDate() {
         final RestClient.Builder builder = RestClient.builder();
         final MockRestServiceServer server =
                 MockRestServiceServer.bindTo(builder).build();
@@ -95,7 +94,126 @@ class HttpOpenLibraryWorkLookupTest {
     }
 
     @Test
-    void rejectsWhenSearchApiDoesNotReturnRequestedWork() {
+    void prefersSearchApiPublicationYearOverInconsistentWorkFirstPublishDate() {
+        final RestClient.Builder builder = RestClient.builder();
+        final MockRestServiceServer server =
+                MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(requestTo(ENDPOINT))
+                .andExpect(header("User-Agent", USER_AGENT))
+                .andRespond(withSuccess(
+                        "{\"key\":\"/works/OL481122W\","
+                                + "\"title\":\"On the Origin of Species\","
+                                + "\"first_publish_date\":\"1999\"}",
+                        MediaType.APPLICATION_JSON));
+
+        server.expect(requestTo(SEARCH_ENDPOINT))
+                .andExpect(header("User-Agent", USER_AGENT))
+                .andRespond(withSuccess(
+                        "{\"docs\":[{\"key\":\"/works/OL481122W\","
+                                + "\"title\":\"On the Origin of Species\","
+                                + "\"first_publish_year\":1859}]}",
+                        MediaType.APPLICATION_JSON));
+
+        final HttpOpenLibraryWorkLookup lookup =
+                new HttpOpenLibraryWorkLookup(builder, properties());
+
+        final OpenLibraryWorkLookup.OpenLibraryWork work =
+                lookup.fetchByWorkId("OL481122W");
+
+        assertEquals(1859, work.firstPublishYear());
+
+        server.verify();
+    }
+
+    @Test
+    void fallsBackToWorkFirstPublishDateWhenSearchApiReturnsNoPublicationYear() {
+        final RestClient.Builder builder = RestClient.builder();
+        final MockRestServiceServer server =
+                MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(requestTo(ENDPOINT))
+                .andExpect(header("User-Agent", USER_AGENT))
+                .andRespond(withSuccess(
+                        "{\"key\":\"/works/OL481122W\","
+                                + "\"title\":\"On the Origin of Species\","
+                                + "\"first_publish_date\":\"November 24, 1859\"}",
+                        MediaType.APPLICATION_JSON));
+
+        server.expect(requestTo(SEARCH_ENDPOINT))
+                .andExpect(header("User-Agent", USER_AGENT))
+                .andRespond(withSuccess(
+                        "{\"docs\":[]}",
+                        MediaType.APPLICATION_JSON));
+
+        final HttpOpenLibraryWorkLookup lookup =
+                new HttpOpenLibraryWorkLookup(builder, properties());
+
+        final OpenLibraryWorkLookup.OpenLibraryWork work =
+                lookup.fetchByWorkId("OL481122W");
+
+        assertEquals("OL481122W", work.workId());
+        assertEquals("On the Origin of Species", work.title());
+        assertEquals(1859, work.firstPublishYear());
+
+        server.verify();
+    }
+
+    @Test
+    void rejectsWhenSearchApiTitleDoesNotCorrelateWithWorkRecord() {
+        final RestClient.Builder builder = RestClient.builder();
+        final MockRestServiceServer server =
+                MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(requestTo(ENDPOINT))
+                .andRespond(withSuccess(
+                        "{\"key\":\"/works/OL481122W\","
+                                + "\"title\":\"On the Origin of Species\","
+                                + "\"first_publish_date\":\"1859\"}",
+                        MediaType.APPLICATION_JSON));
+
+        server.expect(requestTo(SEARCH_ENDPOINT))
+                .andRespond(withSuccess(
+                        "{\"docs\":[{\"key\":\"/works/OL481122W\","
+                                + "\"title\":\"Completely Different Book\","
+                                + "\"first_publish_year\":1859}]}",
+                        MediaType.APPLICATION_JSON));
+
+        final HttpOpenLibraryWorkLookup lookup =
+                new HttpOpenLibraryWorkLookup(builder, properties());
+
+        assertThrows(
+                PuzzleFactUnavailableException.class,
+                () -> lookup.fetchByWorkId("OL481122W"));
+
+        server.verify();
+    }
+
+    @Test
+    void rejectsWhenWorkKeyDoesNotMatchRequestedWorkId() {
+        final RestClient.Builder builder = RestClient.builder();
+        final MockRestServiceServer server =
+                MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(requestTo(ENDPOINT))
+                .andRespond(withSuccess(
+                        "{\"key\":\"/works/OL999999W\","
+                                + "\"title\":\"On the Origin of Species\","
+                                + "\"first_publish_date\":\"1859\"}",
+                        MediaType.APPLICATION_JSON));
+
+        final HttpOpenLibraryWorkLookup lookup =
+                new HttpOpenLibraryWorkLookup(builder, properties());
+
+        assertThrows(
+                PuzzleFactUnavailableException.class,
+                () -> lookup.fetchByWorkId("OL481122W"));
+
+        server.verify();
+    }
+
+    @Test
+    void rejectsWhenSearchApiDoesNotReturnRequestedWorkAndWorkHasNoDate() {
         final RestClient.Builder builder = RestClient.builder();
         final MockRestServiceServer server =
                 MockRestServiceServer.bindTo(builder).build();

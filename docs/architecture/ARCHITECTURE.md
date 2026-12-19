@@ -1,10 +1,10 @@
-# EscapeHub – Initial Architecture
+# EscapeHub – Architecture
 
-Status: **Proposal / initial project skeleton**. This document is not an approved Architecture Decision Record.
+Status: describes the implemented structure (modular monolith). It is not an approved Architecture Decision Record; record significant decisions as ADRs.
 
 ## Architecture style
 
-Proposed Modular Monolith: one Spring Boot application, organized into feature modules with clear boundaries.
+Modular monolith: one Spring Boot application, organized into feature modules with clear boundaries.
 
 ## Layers inside a feature module
 
@@ -16,9 +16,9 @@ Proposed Modular Monolith: one Spring Boot application, organized into feature m
 ## Modules
 
 - `user`: accounts and authentication-related application behavior.
-- `team`: teams, memberships and creator/member distinction.
+- `team`: team domain code (teams, memberships); no web layer yet.
 - `mission`: mission catalogue and mission definitions.
-- `gameplay`: mission runs, route exploration and game actions.
+- `gameplay`: game sessions, mission runs, rooms, inventory, route exploration and game actions.
 - `puzzle`: puzzle definitions, validation and unlocking rules.
 - `evidence`: evidence definitions and collected evidence journal.
 - `progress`: route, puzzle and mission progress.
@@ -27,22 +27,25 @@ Proposed Modular Monolith: one Spring Boot application, organized into feature m
 
 ## Data and infrastructure
 
-- PostgreSQL is the target relational database.
-- Spring Data JPA/Hibernate is proposed for persistence.
-- Flyway is prepared for schema migrations.
-- The default `local` profile uses in-memory H2 to make the skeleton easy to run.
-- Use the `postgres` profile with the supplied Docker Compose database for PostgreSQL development.
+- PostgreSQL is the relational database of the `postgres` profile and of the Docker Compose distribution.
+- Persistence uses JDBC/JPA adapters; Flyway migrations (`V1`–`V11`) create and evolve the schema (`ddl-auto: validate`).
+- The default `local` profile uses in-memory storage/H2 so the project starts without Docker.
+- Use the `postgres` profile with the root `compose.yaml` database for PostgreSQL development, or the [distribution](../../distribution/README.md) to run everything in Docker.
 
 ## External APIs
 
-Wikidata and Open Library are proposed candidate sources, pending confirmation against the final mission theme. External calls must be made server-side, with timeouts, error handling, request limits and stable snapshots/fixtures.
+Wikidata and Open Library are the integrated sources. External calls must be made server-side, with timeouts, error handling, request limits and stable snapshots/fixtures.
 
 Puzzle-critical external facts are captured by the application-level snapshot service and stored through JDBC per `MissionRun`; refresh policy and database lifetime are documented in [US-035](../integrations/US-035-EXTERNAL-DATA-SNAPSHOTS.md).
 
-## Security note
+The implementation decisions are recorded in [ADR-001](../decisions/ADR-001-CONFIGURATION-BASED-MISSIONS.md)
+for configurable missions and [ADR-002](../decisions/ADR-002-EXTERNAL-DATA-SNAPSHOTS.md) for external data snapshots.
 
-The current scaffold intentionally permits requests so the empty project can be opened and previewed. This is not an authentication implementation and is not production-ready. Implement and test authorization before real user data or gameplay is added.
+## Security
 
-## Not implemented yet
+Spring Security protects the application: form login, BCrypt password hashing, CSRF protection and authenticated access to every gameplay endpoint; participation in a session is checked in the application services. Public paths and the response conventions are listed in the [API reference](../api/API-REFERENCE.md). The application has not had a production security review.
 
-No user registration, team creation, mission definitions, puzzle engine, evidence persistence, API clients or final database schema are implemented in this scaffold.
+## Known limitations
+
+- The `team` module has no web layer; mission selection is not exposed through the API (a new run uses the default mission).
+- With the `local` profile all data is in memory and is lost on restart.

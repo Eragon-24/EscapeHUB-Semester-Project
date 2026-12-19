@@ -153,4 +153,10 @@ public class PostgresMissionRunRepository implements MissionRunRepository {
             return Optional.of(save(next));
         });
     }
+
+    @Override
+    public boolean discardActive(final UUID runId) {
+        return jdbcTemplate.update(
+                "DELETE FROM mission_run WHERE id = ? AND status = 'ACTIVE'", runId) > 0;
+    }
 }
