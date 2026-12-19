@@ -28,7 +28,8 @@
 
     var otherPlayers = [];
     var pollIntervalMs = 30;
-    var obstacles = [
+    var room1 = window.EscapeHubRoom1 || null;
+    var obstacles = room1 ? room1.getObstacles() : [
         { minX: 150, minY: 180, maxX: 420, maxY: 290 },
         { minX: 680, minY: 195, maxX: 820, maxY: 305 },
         { minX: 430, minY: 92, maxX: 530, maxY: 142 }
@@ -121,6 +122,9 @@
         context.fillStyle = '#30393e';
         context.fillRect(75, 95, 810, 475);
         drawGrid();
+        if (room1) {
+            room1.drawFloorLayer(context);
+        }
 
         context.strokeStyle = '#69777c';
         context.lineWidth = 3;
@@ -134,6 +138,12 @@
         drawNotebook();
         drawChest();
         drawExit();
+
+        if (room1) {
+            room1.drawFurnitureLayer(context);
+            room1.drawDoorLayer(context);
+            room1.drawMarkerLayer(context);
+        }
     }
 
     function drawDesk() {
@@ -249,6 +259,10 @@
                 '#2a9d8f',
                 '#a8e6cf'
             );
+        }
+
+        if (room1) {
+            room1.drawOverlayLayer(context);
         }
     }
 
