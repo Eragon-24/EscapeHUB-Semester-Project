@@ -9,9 +9,9 @@
  *     (see room1-skeleton.js) or adjust the rects here. Do not rename ids.
  *   - Connections: use doors[].triggerZone / entry / targetRoomId.
  *
- * Entries marked legacy:true are already drawn by multiplayer-room.js and mirror the backend
- * obstacles (RoomMovementValidator). Do not change their coordinates without changing the
- * backend too; room1-layout.test.js checks this.
+ * Entries marked legacy:true retain the existing multiplayer-room.js fallback drawings and can
+ * be replaced through the renderer's painter hook. Collidable legacy entries mirror the backend
+ * obstacles (RoomMovementValidator); the layout test checks their collision coordinates.
  */
 (function (root) {
     'use strict';
@@ -37,27 +37,29 @@
         { id: 'zone-east', label: 'Ανατολική πτέρυγα', rect: { x: 640, y: 330, w: 245, h: 240 } }
     ];
 
-    // Furniture and objects. collidable:true => movement obstacle (client-side).
+    // New furniture is visual-only until its collision rules are added to the backend.
     // style => placeholder colours (see STYLES in room1-skeleton.js).
     var FURNITURE = [
-        // --- legacy: drawn by multiplayer-room.js, mirrored by the backend ---
+        // --- legacy drawings; collidable rectangles mirror the backend ---
         { id: 'lab-bench', label: 'Πάγκος', legacy: true, collidable: true,
             x: 150, y: 180, w: 270, h: 110, style: 'wood' },
+        { id: 'notebook', label: 'Σημειωματάριο', legacy: true, collidable: false,
+            x: 272, y: 207, w: 42, h: 32, style: 'board' },
         { id: 'chest', label: 'Σεντούκι', legacy: true, collidable: true,
             x: 680, y: 195, w: 140, h: 110, style: 'wood' },
 
-        // --- new placeholders ---
-        { id: 'chem-shelf', label: 'Ράφι αντιδραστηρίων', collidable: true,
+        // --- new visual-only placeholders ---
+        { id: 'chem-shelf', label: 'Ράφι αντιδραστηρίων', collidable: false,
             x: 560, y: 98, w: 130, h: 36, style: 'metal' },
-        { id: 'fume-hood', label: 'Απαγωγός αερίων', collidable: true,
+        { id: 'fume-hood', label: 'Απαγωγός αερίων', collidable: false,
             x: 735, y: 98, w: 125, h: 56, style: 'glass' },
-        { id: 'power-console', label: 'Κονσόλα ρεύματος', collidable: true,
+        { id: 'power-console', label: 'Κονσόλα ρεύματος', collidable: false,
             x: 420, y: 335, w: 120, h: 60, style: 'console' },
-        { id: 'lab-table', label: 'Τραπέζι πειραμάτων', collidable: true,
+        { id: 'lab-table', label: 'Τραπέζι πειραμάτων', collidable: false,
             x: 190, y: 395, w: 150, h: 55, style: 'metal' },
-        { id: 'old-computer', label: 'Παλιός υπολογιστής', collidable: true,
+        { id: 'old-computer', label: 'Παλιός υπολογιστής', collidable: false,
             x: 725, y: 500, w: 125, h: 55, style: 'console' },
-        { id: 'crates', label: 'Κιβώτια', collidable: true,
+        { id: 'crates', label: 'Κιβώτια', collidable: false,
             x: 100, y: 495, w: 100, h: 60, style: 'crate' },
 
         // --- wall-mounted / non-blocking ---
@@ -93,7 +95,7 @@
     // Points of interest that can hold hints. The hint text is not defined here; it belongs to
     // the content/backend side, like the notebook.
     var HINT_SPOTS = [
-        { id: 'hint-notebook', furnitureId: 'lab-bench', anchor: { x: 326, y: 212 },
+        { id: 'hint-notebook', furnitureId: 'notebook', anchor: { x: 326, y: 212 },
             note: 'Existing notebook (inspection id: Παλιό Σημειωματάριο).' },
         { id: 'hint-blackboard', furnitureId: 'blackboard', anchor: { x: 618, y: 558 },
             note: 'Board with notes / symbols.' },
@@ -115,7 +117,7 @@
             rect: { x: 885, y: 385, w: 30, h: 70 },
             triggerZone: { x: 822, y: 385, w: 60, h: 70 },
             entry: { x: 845, y: 420 }, targetRoomId: 'room-3' },
-        { id: 'door-top', side: 'top', label: 'Τελικό δωμάτιο / Έξοδος', legacy: true,
+        { id: 'door-top', side: 'top', label: 'Τελικό δωμάτιο', legacy: true,
             rect: { x: 430, y: 92, w: 100, h: 50 },
             triggerZone: { x: 430, y: 142, w: 100, h: 50 },
             entry: { x: 480, y: 175 }, targetRoomId: 'final-room' }

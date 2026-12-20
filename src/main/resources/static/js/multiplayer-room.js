@@ -17,7 +17,6 @@
     var moveStep = 12;
     var localPlayer = { x: 480, y: 490 };
     var positionInitialized = false;
-    var exitUnlocked = false;
 
     window.escapeHubGetPlayerPosition = function () {
         return {
@@ -134,15 +133,21 @@
         context.font = 'bold 17px sans-serif';
         context.fillText('ΕΓΚΑΤΑΛΕΛΕΙΜΜΕΝΟ ΕΡΓΑΣΤΗΡΙΟ', 95, 125);
 
-        drawDesk();
-        drawNotebook();
-        drawChest();
-        drawExit();
+        drawLegacyObject('lab-bench', drawDesk);
+        drawLegacyObject('notebook', drawNotebook);
+        drawLegacyObject('chest', drawChest);
+        drawLegacyObject('door-top', drawFinalRoomDoor);
 
         if (room1) {
             room1.drawFurnitureLayer(context);
             room1.drawDoorLayer(context);
             room1.drawMarkerLayer(context);
+        }
+    }
+
+    function drawLegacyObject(id, defaultPainter) {
+        if (!room1 || !room1.drawLegacyObject(context, id, defaultPainter)) {
+            defaultPainter();
         }
     }
 
@@ -194,21 +199,21 @@
         context.fillText('Σεντούκι', 718, 329);
     }
 
-    function drawExit() {
-        context.fillStyle = exitUnlocked ? '#416447' : '#584136';
+    function drawFinalRoomDoor() {
+        context.fillStyle = '#584136';
         context.fillRect(430, 92, 100, 50);
-        context.strokeStyle = exitUnlocked ? '#9bd19d' : '#b1956a';
+        context.strokeStyle = '#b1956a';
         context.lineWidth = 3;
         context.strokeRect(430, 92, 100, 50);
 
-        context.fillStyle = exitUnlocked ? '#a8e6a8' : '#e0be62';
+        context.fillStyle = '#e0be62';
         context.beginPath();
         context.arc(514, 118, 4, 0, Math.PI * 2);
         context.fill();
 
         context.fillStyle = '#ebe6d6';
         context.font = 'bold 12px sans-serif';
-        context.fillText(exitUnlocked ? 'ΕΞΟΔΟΣ - ΞΕΚΛΕΙΔΩΤΗ' : 'ΕΞΟΔΟΣ - ΚΛΕΙΔΩΜΕΝΗ', 405, 78);
+        context.fillText('ΤΕΛΙΚΟ ΔΩΜΑΤΙΟ', 420, 78);
     }
 
     function drawPlayerAvatar(x, y, label, fillColor, strokeColor) {
@@ -468,11 +473,6 @@
 
         fetchCommonPuzzleProgress();
         window.setInterval(fetchCommonPuzzleProgress, 3000);
-
-        window.addEventListener('escapehub:exit-state', function (event) {
-            exitUnlocked = event.detail.exitUnlocked === true;
-            render();
-        });
 
         initializeLocalPosition();
     } else {

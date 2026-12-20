@@ -35,7 +35,7 @@ function intersectsCircle(box, x, y) {
 }
 
 const obstacles = [
-    ...layout.furniture.filter((item) => item.collidable).map(toBox),
+    ...layout.furniture.filter((item) => item.legacy && item.collidable).map(toBox),
     ...layout.doors.filter((door) => door.legacy).map((door) => toBox(door.rect))
 ];
 
@@ -71,7 +71,7 @@ test('legacy obstacles match the backend RoomMovementValidator', () => {
     assert.equal(backend.length, 3, 'RoomMovementValidator obstacles changed; update room1-layout.js');
 
     const legacy = [
-        ...layout.furniture.filter((item) => item.legacy).map(toBox),
+        ...layout.furniture.filter((item) => item.legacy && item.collidable).map(toBox),
         ...layout.doors.filter((door) => door.legacy).map((door) => toBox(door.rect))
     ];
     const key = (box) => `${box.minX},${box.minY},${box.maxX},${box.maxY}`;
@@ -124,7 +124,7 @@ test('puzzle slots and hint spots reference existing furniture', () => {
     });
 });
 
-test('the skeleton renderer exposes obstacles, exit points and a painter hook', () => {
+test('the skeleton renderer exposes backend-aligned obstacles and painters for legacy objects', () => {
     const calls = [];
     const ctx = new Proxy({}, {
         get: (target, prop) => {
@@ -144,11 +144,27 @@ test('the skeleton renderer exposes obstacles, exit points and a painter hook', 
     vm.runInContext(fs.readFileSync(path.join(jsDir, 'room1-skeleton.js'), 'utf8'), sandbox);
     const room1 = sandbox.window.EscapeHubRoom1;
 
-    assert.equal(room1.getObstacles().length, obstacles.length);
+    assert.deepEqual(plain(room1.getObstacles()), plain(obstacles));
     assert.deepEqual(plain(room1.getExitPoints().map((p) => p.id)), ['door-left', 'door-right', 'door-top']);
     assert.deepEqual(plain(room1.getSpawn()), plain(layout.spawn));
+    assert.equal(layout.doors.find((door) => door.id === 'door-top').label, 'Τελικό δωμάτιο');
 
     const painted = [];
+    const fallbacks = [];
+    ['lab-bench', 'notebook', 'chest', 'door-top'].forEach((id) => {
+        room1.setPainter(id, (c, item) => {
+            painted.push(item.id);
+            return true;
+        });
+        assert.equal(room1.drawLegacyObject(ctx, id, () => fallbacks.push(id)), true);
+    });
+    assert.deepEqual(painted, ['lab-bench', 'notebook', 'chest', 'door-top']);
+    assert.deepEqual(fallbacks, []);
+
+    room1.setPainter('lab-bench', () => false);
+    room1.drawLegacyObject(ctx, 'lab-bench', () => fallbacks.push('lab-bench'));
+    assert.deepEqual(fallbacks, ['lab-bench']);
+
     room1.setPainter('crates', (c, item) => {
         painted.push(item.id);
         return true;

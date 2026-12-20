@@ -10,7 +10,7 @@
  *       ctx.drawImage(shelfImage, item.x, item.y, item.w, item.h);
  *       return true;   // true = the placeholder is NOT drawn
  *   });
- * A painter works for any id in room1-layout.js (furniture, door, floor decoration).
+ * A painter works for any id in room1-layout.js (including legacy furniture and the top door).
  *
  * Debug overlay: open the page with ?room1Debug=1 to see zones, obstacles, trigger zones,
  * entry points and anchors.
@@ -172,7 +172,7 @@
     function drawDoorLayer(ctx) {
         drawFurniture(ctx, true);
         layout.doors.forEach(function (door) {
-            // The top door (exit) is drawn by multiplayer-room.js (drawExit).
+            // The top door is drawn by multiplayer-room.js through the same painter hook.
             if (door.legacy) {
                 return;
             }
@@ -294,12 +294,25 @@
             });
         return layout.furniture
             .filter(function (item) {
-                return item.collidable;
+                return item.legacy && item.collidable;
             })
             .concat(doorObstacles)
             .map(function (item) {
                 return { minX: item.x, minY: item.y, maxX: item.x + item.w, maxY: item.y + item.h };
             });
+    }
+
+    function drawLegacyObject(ctx, id, defaultPainter) {
+        var item = layout.furniture.concat(layout.doors).find(function (entry) {
+            return entry.id === id && entry.legacy;
+        });
+        if (!item) {
+            return false;
+        }
+        if (!customPaint(ctx, item) && typeof defaultPainter === 'function') {
+            defaultPainter();
+        }
+        return true;
     }
 
     function getExitPoints() {
@@ -322,6 +335,7 @@
         },
         getObstacles: getObstacles,
         getExitPoints: getExitPoints,
+        drawLegacyObject: drawLegacyObject,
         setPainter: function (id, painter) {
             painters[id] = painter;
         },
