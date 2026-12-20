@@ -165,6 +165,7 @@ test('the skeleton renderer exposes backend-aligned obstacles and painters for l
     room1.drawLegacyObject(ctx, 'lab-bench', () => fallbacks.push('lab-bench'));
     assert.deepEqual(fallbacks, ['lab-bench']);
 
+    painted.length = 0;
     room1.setPainter('crates', (c, item) => {
         painted.push(item.id);
         return true;
