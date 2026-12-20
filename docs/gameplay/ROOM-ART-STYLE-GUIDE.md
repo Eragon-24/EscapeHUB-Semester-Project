@@ -159,3 +159,18 @@ Equal depth values preserve insertion order.
 The renderer is independent of room layout, player movement, collision detection
 and gameplay state. Room-specific code supplies the drawing callbacks and
 depth-sorted items.
+
+## 12. Room 1 Renderer Integration
+
+Room 1 uses the shared `EscapeHubRoomRenderer` for its depth-sorted objects and
+player rendering.
+
+- Ordinary furniture uses `y + h` as its depth reference.
+- Players use `y + playerRadius` as their feet reference.
+- Wall-mounted furniture and door structures remain in the room background pass.
+- Furniture with `layer: 'foreground'` is drawn after depth-sorted actors.
+- Interaction markers and the debug overlay are drawn after the scene.
+
+The existing movement, collision and multiplayer position synchronization are
+unchanged. Legacy objects retain their original rendering path in this first
+integration step.

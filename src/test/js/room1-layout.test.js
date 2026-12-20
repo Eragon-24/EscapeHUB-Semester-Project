@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -147,7 +147,7 @@ test('the skeleton renderer exposes backend-aligned obstacles and painters for l
     assert.deepEqual(plain(room1.getObstacles()), plain(obstacles));
     assert.deepEqual(plain(room1.getExitPoints().map((p) => p.id)), ['door-left', 'door-right', 'door-top']);
     assert.deepEqual(plain(room1.getSpawn()), plain(layout.spawn));
-    assert.equal(layout.doors.find((door) => door.id === 'door-top').label, 'Τελικό δωμάτιο');
+    assert.equal(layout.doors.find((door) => door.id === 'door-top').label, 'Ξ¤ΞµΞ»ΞΉΞΊΟ Ξ΄Ο‰ΞΌΞ¬Ο„ΞΉΞΏ');
 
     const painted = [];
     const fallbacks = [];

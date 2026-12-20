@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Room 1 (hub / spawn) - skeleton renderer.
  *
  * Draws simple placeholders (rectangles + labels) on the existing canvas of
@@ -315,6 +315,31 @@
         return true;
     }
 
+    // --- data for the shared depth renderer ---------------------------------------------
+
+    function getDepthItems() {
+        return layout.furniture
+            .filter(function (item) {
+                return !item.legacy && item.layer !== 'wall' && item.layer !== 'foreground';
+            })
+            .map(function (item) {
+                return {
+                    id: item.id,
+                    depth: item.y + item.h,
+                    draw: function (ctx) {
+                        drawFurnitureItem(ctx, item);
+                    }
+                };
+            });
+    }
+
+    function drawForegroundLayer(ctx) {
+        layout.furniture.forEach(function (item) {
+            if (item.layer === 'foreground') {
+                drawFurnitureItem(ctx, item);
+            }
+        });
+    }
     function getExitPoints() {
         return layout.doors.map(function (door) {
             return {
@@ -335,6 +360,8 @@
         },
         getObstacles: getObstacles,
         getExitPoints: getExitPoints,
+        getDepthItems: getDepthItems,
+        drawForegroundLayer: drawForegroundLayer,
         drawLegacyObject: drawLegacyObject,
         setPainter: function (id, painter) {
             painters[id] = painter;
