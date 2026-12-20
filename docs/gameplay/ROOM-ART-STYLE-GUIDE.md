@@ -191,3 +191,20 @@ depth reference. The chest is a separate depth-sorted object.
 
 The top door and wall-mounted elements remain in the back-object pass because
 they are structural room elements, not floor-level furniture.
+
+## 14. Room 1 Movement Collision Convention
+
+Solid floor-level furniture must block player movement.
+
+The following objects have matching frontend and backend rectangular obstacles:
+lab bench, chest, chemical shelf, fume hood, power console, lab table,
+old computer and crates.
+
+The notebook is a surface object placed on the lab bench and does not have
+an independent collision rectangle.
+
+Wall-mounted elements and floor decorations do not block movement unless
+their room layout explicitly defines a floor-level collision footprint.
+
+The client obstacle list and the server RoomMovementValidator must remain
+aligned. Server-side validation remains authoritative.

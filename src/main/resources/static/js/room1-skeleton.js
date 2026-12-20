@@ -294,7 +294,7 @@
             });
         return layout.furniture
             .filter(function (item) {
-                return item.legacy && item.collidable;
+                return item.collidable;
             })
             .concat(doorObstacles)
             .map(function (item) {

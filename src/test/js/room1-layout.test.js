@@ -35,7 +35,7 @@ function intersectsCircle(box, x, y) {
 }
 
 const obstacles = [
-    ...layout.furniture.filter((item) => item.legacy && item.collidable).map(toBox),
+    ...layout.furniture.filter((item) => item.collidable).map(toBox),
     ...layout.doors.filter((door) => door.legacy).map((door) => toBox(door.rect))
 ];
 
@@ -55,6 +55,29 @@ test('all ids in the Room 1 layout are unique', () => {
     assert.equal(new Set(ids).size, ids.length);
 });
 
+test('solid floor-level furniture is marked collidable', () => {
+    const ids = layout.furniture
+        .filter((item) => item.collidable)
+        .map((item) => item.id)
+        .sort();
+
+    assert.deepEqual(plain(ids), [
+        'chem-shelf',
+        'chest',
+        'crates',
+        'fume-hood',
+        'lab-bench',
+        'lab-table',
+        'old-computer',
+        'power-console'
+    ]);
+
+    assert.equal(
+        layout.furniture.find((item) => item.id === 'notebook').collidable,
+        false
+    );
+});
+
 test('furniture stays inside the room floor', () => {
     const b = layout.bounds;
     layout.furniture.forEach((item) => {
@@ -64,18 +87,14 @@ test('furniture stays inside the room floor', () => {
     });
 });
 
-test('legacy obstacles match the backend RoomMovementValidator', () => {
+test('all layout obstacles match the backend RoomMovementValidator', () => {
     const source = fs.readFileSync(validatorPath, 'utf8');
     const backend = [...source.matchAll(/new MovementObstacle\((\d+),\s*(\d+),\s*(\d+),\s*(\d+)\)/g)]
         .map((m) => ({ minX: +m[1], minY: +m[2], maxX: +m[3], maxY: +m[4] }));
-    assert.equal(backend.length, 3, 'RoomMovementValidator obstacles changed; update room1-layout.js');
+    assert.equal(backend.length, 9, 'RoomMovementValidator obstacles changed; update room1-layout.js');
 
-    const legacy = [
-        ...layout.furniture.filter((item) => item.legacy && item.collidable).map(toBox),
-        ...layout.doors.filter((door) => door.legacy).map((door) => toBox(door.rect))
-    ];
     const key = (box) => `${box.minX},${box.minY},${box.maxX},${box.maxY}`;
-    assert.deepEqual(legacy.map(key).sort(), backend.map(key).sort());
+    assert.deepEqual(obstacles.map(key).sort(), backend.map(key).sort());
 
     const num = (name) => +source.match(new RegExp(`${name}\\s*=\\s*(\\d+)`))[1];
     assert.deepEqual(plain(layout.bounds), {

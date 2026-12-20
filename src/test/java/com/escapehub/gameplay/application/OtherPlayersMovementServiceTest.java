@@ -58,9 +58,9 @@ class OtherPlayersMovementServiceTest {
         service.updatePlayerPosition(
                 session.id(), "player1", new PlayerPosition(480, 490));
         service.updatePlayerPosition(
-                session.id(), "player2", new PlayerPosition(500, 350));
+                session.id(), "player2", new PlayerPosition(580, 350));
         service.updatePlayerPosition(
-                session.id(), "player2", new PlayerPosition(520, 360));
+                session.id(), "player2", new PlayerPosition(620, 360));
         service.updatePlayerPosition(
                 session.id(), "player3", new PlayerPosition(600, 400));
 
@@ -69,7 +69,7 @@ class OtherPlayersMovementServiceTest {
 
         assertEquals(2, othersForPlayer1.size());
         assertEquals(
-                new OtherPlayerView("player2", new PlayerPosition(520, 360)),
+                new OtherPlayerView("player2", new PlayerPosition(620, 360)),
                 othersForPlayer1.get(0)
         );
         assertEquals(
@@ -102,7 +102,7 @@ class OtherPlayersMovementServiceTest {
         service.updatePlayerPosition(
                 session.id(), "player1", new PlayerPosition(480, 490));
         service.updatePlayerPosition(
-                session.id(), "player2", new PlayerPosition(500, 350));
+                session.id(), "player2", new PlayerPosition(580, 350));
 
         service.removePlayer(session.id(), "player2");
 
@@ -115,7 +115,7 @@ class OtherPlayersMovementServiceTest {
 
         assertTrue(positions.getPositions().containsKey("player2"));
         assertEquals(
-                new PlayerPosition(500, 350),
+                new PlayerPosition(580, 350),
                 positions.getPositions().get("player2")
         );
         assertFalse(positions.isVisible("player2"));
@@ -126,19 +126,19 @@ class OtherPlayersMovementServiceTest {
         service.updatePlayerPosition(
                 session.id(), "player1", new PlayerPosition(480, 490));
         service.updatePlayerPosition(
-                session.id(), "player2", new PlayerPosition(500, 350));
+                session.id(), "player2", new PlayerPosition(580, 350));
 
         service.removePlayer(session.id(), "player2");
 
         service.updatePlayerPosition(
-                session.id(), "player2", new PlayerPosition(520, 360));
+                session.id(), "player2", new PlayerPosition(620, 360));
 
         final List<OtherPlayerView> others =
                 service.getOtherPlayersPositions(session.id(), "player1");
 
         assertEquals(1, others.size());
         assertEquals(
-                new OtherPlayerView("player2", new PlayerPosition(520, 360)),
+                new OtherPlayerView("player2", new PlayerPosition(620, 360)),
                 others.get(0)
         );
     }
@@ -179,11 +179,10 @@ class OtherPlayersMovementServiceTest {
         );
     }
 
-
     @Test
     void shouldReturnPlayersOwnLastKnownPosition() {
         final PlayerPosition player1Position = new PlayerPosition(480, 490);
-        final PlayerPosition player2Position = new PlayerPosition(520, 360);
+        final PlayerPosition player2Position = new PlayerPosition(620, 360);
 
         service.updatePlayerPosition(session.id(), "player1", player1Position);
         service.updatePlayerPosition(session.id(), "player2", player2Position);
@@ -212,5 +211,4 @@ class OtherPlayersMovementServiceTest {
                 () -> service.getPlayerPosition(session.id(), "intruder")
         );
     }
-
 }
