@@ -294,7 +294,7 @@
             });
         return layout.furniture
             .filter(function (item) {
-                return item.legacy && item.collidable;
+                return item.collidable;
             })
             .concat(doorObstacles)
             .map(function (item) {
@@ -315,6 +315,47 @@
         return true;
     }
 
+    // --- data for the shared depth renderer ---------------------------------------------
+
+    function getDepthItems(legacyPainters) {
+        var groups = Object.create(null);
+        var groupOrder = [];
+
+        layout.furniture.forEach(function (item) {
+            if (item.layer === 'wall' || item.layer === 'foreground') return;
+            var groupId = item.depthGroup || item.id;
+            var group = groups[groupId];
+            if (!group) {
+                group = { id: groupId, depth: item.y + item.h, items: [] };
+                groups[groupId] = group;
+                groupOrder.push(group);
+            }
+            group.depth = Math.max(group.depth, item.y + item.h);
+            group.items.push(item);
+        });
+
+        return groupOrder.map(function (group) {
+            return {
+                id: group.id,
+                depth: group.depth,
+                draw: function (ctx) {
+                    group.items.forEach(function (item) {
+                        var painter = legacyPainters && legacyPainters[item.id];
+                        if (item.legacy && typeof painter === 'function') painter(ctx, item);
+                        else drawFurnitureItem(ctx, item);
+                    });
+                }
+            };
+        });
+    }
+
+    function drawForegroundLayer(ctx) {
+        layout.furniture.forEach(function (item) {
+            if (item.layer === 'foreground') {
+                drawFurnitureItem(ctx, item);
+            }
+        });
+    }
     function getExitPoints() {
         return layout.doors.map(function (door) {
             return {
@@ -335,6 +376,8 @@
         },
         getObstacles: getObstacles,
         getExitPoints: getExitPoints,
+        getDepthItems: getDepthItems,
+        drawForegroundLayer: drawForegroundLayer,
         drawLegacyObject: drawLegacyObject,
         setPainter: function (id, painter) {
             painters[id] = painter;
