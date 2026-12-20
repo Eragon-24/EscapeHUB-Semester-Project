@@ -141,8 +141,23 @@ test('returns the sorted depth items after rendering', () => {
     );
 });
 
+test('sorts legacy objects, new furniture and players in one depth list', () => {
+    const calls = [];
+    const items = [
+        { id: 'local-player', depth: 310, draw() { calls.push('local-player'); } },
+        { id: 'legacy-chest', depth: 305, draw() { calls.push('legacy-chest'); } },
+        { id: 'new-crates', depth: 555, draw() { calls.push('new-crates'); } },
+        { id: 'legacy-bench-group', depth: 290, draw() { calls.push('legacy-bench-group'); } },
+        { id: 'remote-player', depth: 275, draw() { calls.push('remote-player'); } }
+    ];
+    const ordered = renderer.renderFrame({}, { depthItems: items });
+    assert.deepEqual(ordered.map((item) => item.id),
+        ['remote-player', 'legacy-bench-group', 'legacy-chest', 'local-player', 'new-crates']);
+    assert.deepEqual(calls, ordered.map((item) => item.id));
+});
+
 test('allows an empty frame without depth items', () => {
-    assert.deepEqual(renderer.renderFrame({}, {}), []);
+    assert.equal(renderer.renderFrame({}, {}).length, 0);
 });
 
 test('rejects depth items without a finite depth', () => {

@@ -41,9 +41,9 @@
     // style => placeholder colours (see STYLES in room1-skeleton.js).
     var FURNITURE = [
         // --- legacy drawings; collidable rectangles mirror the backend ---
-        { id: 'lab-bench', label: 'Πάγκος', legacy: true, collidable: true,
+        { id: 'lab-bench', label: 'Πάγκος', legacy: true, collidable: true, depthGroup: 'lab-bench',
             x: 150, y: 180, w: 270, h: 110, style: 'wood' },
-        { id: 'notebook', label: 'Σημειωματάριο', legacy: true, collidable: false,
+        { id: 'notebook', label: 'Σημειωματάριο', legacy: true, collidable: false, depthGroup: 'lab-bench',
             x: 272, y: 207, w: 42, h: 32, style: 'board' },
         { id: 'chest', label: 'Σεντούκι', legacy: true, collidable: true,
             x: 680, y: 195, w: 140, h: 110, style: 'wood' },

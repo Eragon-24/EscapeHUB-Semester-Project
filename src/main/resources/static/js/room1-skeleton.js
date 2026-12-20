@@ -317,20 +317,36 @@
 
     // --- data for the shared depth renderer ---------------------------------------------
 
-    function getDepthItems() {
-        return layout.furniture
-            .filter(function (item) {
-                return !item.legacy && item.layer !== 'wall' && item.layer !== 'foreground';
-            })
-            .map(function (item) {
-                return {
-                    id: item.id,
-                    depth: item.y + item.h,
-                    draw: function (ctx) {
-                        drawFurnitureItem(ctx, item);
-                    }
-                };
-            });
+    function getDepthItems(legacyPainters) {
+        var groups = Object.create(null);
+        var groupOrder = [];
+
+        layout.furniture.forEach(function (item) {
+            if (item.layer === 'wall' || item.layer === 'foreground') return;
+            var groupId = item.depthGroup || item.id;
+            var group = groups[groupId];
+            if (!group) {
+                group = { id: groupId, depth: item.y + item.h, items: [] };
+                groups[groupId] = group;
+                groupOrder.push(group);
+            }
+            group.depth = Math.max(group.depth, item.y + item.h);
+            group.items.push(item);
+        });
+
+        return groupOrder.map(function (group) {
+            return {
+                id: group.id,
+                depth: group.depth,
+                draw: function (ctx) {
+                    group.items.forEach(function (item) {
+                        var painter = legacyPainters && legacyPainters[item.id];
+                        if (item.legacy && typeof painter === 'function') painter(ctx, item);
+                        else drawFurnitureItem(ctx, item);
+                    });
+                }
+            };
+        });
     }
 
     function drawForegroundLayer(ctx) {

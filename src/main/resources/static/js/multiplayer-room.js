@@ -105,42 +105,34 @@
         }
     }
 
-    function drawRoom() {
+    function drawBackground() {
         context.fillStyle = '#0c1017';
         context.fillRect(0, 0, 960, 640);
-
         context.fillStyle = '#161d26';
         context.beginPath();
         context.roundRect(35, 58, 890, 540, 18);
         context.fill();
-
         context.strokeStyle = '#5d6f7d';
         context.lineWidth = 5;
         context.stroke();
+    }
 
+    function drawFloor() {
         context.fillStyle = '#30393e';
         context.fillRect(75, 95, 810, 475);
         drawGrid();
-        if (room1) {
-            room1.drawFloorLayer(context);
-        }
-
+        if (room1) room1.drawFloorLayer(context);
         context.strokeStyle = '#69777c';
         context.lineWidth = 3;
         context.strokeRect(75, 95, 810, 475);
-
         context.fillStyle = '#dce1dc';
         context.font = 'bold 17px sans-serif';
         context.fillText('ΕΓΚΑΤΑΛΕΛΕΙΜΜΕΝΟ ΕΡΓΑΣΤΗΡΙΟ', 95, 125);
+    }
 
-        drawLegacyObject('lab-bench', drawDesk);
-        drawLegacyObject('notebook', drawNotebook);
-        drawLegacyObject('chest', drawChest);
+    function drawBackObjects() {
         drawLegacyObject('door-top', drawFinalRoomDoor);
-
-        if (room1) {
-            room1.drawDoorLayer(context);
-        }
+        if (room1) room1.drawDoorLayer(context);
     }
 
     function drawLegacyObject(id, defaultPainter) {
@@ -238,9 +230,15 @@
 
 
     function collectDepthItems() {
+        var legacyPainters = {
+            'lab-bench': function () { drawLegacyObject('lab-bench', drawDesk); },
+            'notebook': function () { drawLegacyObject('notebook', drawNotebook); },
+            'chest': function () { drawLegacyObject('chest', drawChest); }
+        };
         var items = room1 && typeof room1.getDepthItems === 'function'
-            ? room1.getDepthItems()
+            ? room1.getDepthItems(legacyPainters)
             : [];
+
 
         if (sessionId) {
             otherPlayers.forEach(function (player, index) {
@@ -292,7 +290,9 @@
     function render() {
         if (room1 && window.EscapeHubRoomRenderer) {
             window.EscapeHubRoomRenderer.renderFrame(context, {
-                drawBackground: drawRoom,
+                drawBackground: drawBackground,
+                drawFloor: drawFloor,
+                drawBack: drawBackObjects,
                 getDepthItems: collectDepthItems,
                 drawForeground: function (ctx) {
                     room1.drawForegroundLayer(ctx);
@@ -306,8 +306,12 @@
         }
 
         // Compatibility fallback if the shared renderer or Room 1 skeleton is unavailable.
-        drawRoom();
-
+        drawBackground();
+        drawFloor();
+        drawBackObjects();
+        drawLegacyObject('lab-bench', drawDesk);
+        drawLegacyObject('notebook', drawNotebook);
+        drawLegacyObject('chest', drawChest);
         if (room1) {
             room1.drawFurnitureLayer(context);
             room1.drawMarkerLayer(context);

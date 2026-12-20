@@ -174,3 +174,20 @@ player rendering.
 The existing movement, collision and multiplayer position synchronization are
 unchanged. Legacy objects retain their original rendering path in this first
 integration step.
+
+## 13. Explicit Room 1 Rendering Passes
+
+Room 1 supplies separate callbacks to the shared renderer:
+- `drawBackground`: outer canvas and room frame.
+- `drawFloor`: floor fill, grid, floor decorations and room boundary.
+- `drawBack`: structural door and wall-mounted elements.
+- `getDepthItems`: ordinary furniture, legacy furniture groups and players.
+- `drawForeground`: room elements marked with `layer: foreground`.
+- `drawOverlay`: puzzle/hint markers and the optional debug overlay.
+
+The legacy lab bench and notebook share `depthGroup: lab-bench`. They are drawn
+together in their original visual order and use the bench bottom edge as their
+depth reference. The chest is a separate depth-sorted object.
+
+The top door and wall-mounted elements remain in the back-object pass because
+they are structural room elements, not floor-level furniture.

@@ -173,16 +173,35 @@ test('the skeleton renderer exposes backend-aligned obstacles and painters for l
     room1.drawFurnitureLayer(ctx);
     assert.deepEqual(painted, ['crates']);
 
-    const depthItems = room1.getDepthItems();
-    const expectedDepthItems = layout.furniture
-        .filter((item) => !item.legacy && item.layer !== 'wall' && item.layer !== 'foreground')
-        .map((item) => ({ id: item.id, depth: item.y + item.h }));
-
+    const legacyDraws = [];
+    const legacyPainters = {
+        'lab-bench': () => legacyDraws.push('lab-bench'),
+        'notebook': () => legacyDraws.push('notebook'),
+        'chest': () => legacyDraws.push('chest')
+    };
+    const depthItems = room1.getDepthItems(legacyPainters);
+    const expectedDepths = new Map();
+    layout.furniture.filter((item) => item.layer !== 'wall' && item.layer !== 'foreground')
+        .forEach((item) => {
+            const groupId = item.depthGroup || item.id;
+            const depth = item.y + item.h;
+            expectedDepths.set(groupId, Math.max(expectedDepths.get(groupId) || -Infinity, depth));
+        });
     assert.deepEqual(
         plain(depthItems.map((item) => ({ id: item.id, depth: item.depth }))),
-        plain(expectedDepthItems)
+        plain(Array.from(expectedDepths, ([id, depth]) => ({ id, depth })))
     );
-
+    const benchGroup = depthItems.find((item) => item.id === 'lab-bench');
+    assert.ok(benchGroup);
+    assert.equal(benchGroup.depth, 290);
+    assert.equal(depthItems.some((item) => item.id === 'notebook'), false);
+    benchGroup.draw(ctx);
+    assert.deepEqual(legacyDraws, ['lab-bench', 'notebook']);
+    const chestGroup = depthItems.find((item) => item.id === 'chest');
+    assert.ok(chestGroup);
+    assert.equal(chestGroup.depth, 305);
+    chestGroup.draw(ctx);
+    assert.deepEqual(legacyDraws, ['lab-bench', 'notebook', 'chest']);
     painted.length = 0;
     const crateDepthItem = depthItems.find((item) => item.id === 'crates');
     assert.ok(crateDepthItem);
