@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="el" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
@@ -12,68 +12,68 @@
 <body class="multiplayer-room-page" th:attr="data-session-left=${sessionLeft != null}">
 <main class="multiplayer-shell">
     <header class="room-header">
-        <p class="eyebrow">EscapeHub Β· US-014 Β· Room View</p>
-        <h1 th:text="${roomName}">Ξ•Ξ³ΞΊΞ±Ο„Ξ±Ξ»ΞµΞ»ΞµΞΉΞΌΞΌΞ­Ξ½ΞΏ Ξ•ΟΞ³Ξ±ΟƒΟ„Ξ®ΟΞΉΞΏ</h1>
+        <p class="eyebrow">EscapeHub · US-014 · Room View</p>
+        <h1 th:text="${roomName}">Εγκαταλελειμμένο Εργαστήριο</h1>
         <p class="room-description" th:text="${roomDescription}">
-            Ξ ΟΞΏΞ²ΞΏΞ»Ξ® Ο„ΞΏΟ… Ο‡ΟΟΞΏΟ… Ο„Ξ·Ο‚ Ξ±Ο€ΞΏΟƒΟ„ΞΏΞ»Ξ®Ο‚.
+            Προβολή του χώρου της αποστολής.
         </p>
     </header>
 
-    <section class="room-layout" aria-label="Ξ ΟΞΏΞ²ΞΏΞ»Ξ® multiplayer Ξ΄Ο‰ΞΌΞ±Ο„Ξ―ΞΏΟ…">
+    <section class="room-layout" aria-label="Προβολή multiplayer δωματίου">
         <div class="room-board-panel">
             <canvas id="room-canvas"
                     width="960"
                     height="640"
                     th:data-session-id="${joinedSessionId != null ? joinedSessionId : createdSessionId}"
-                    aria-label="Ξ‘Ο€ΞµΞΉΞΊΟΞ½ΞΉΟƒΞ· Ο„ΞΏΟ… ΞµΞ³ΞΊΞ±Ο„Ξ±Ξ»ΞµΞ»ΞµΞΉΞΌΞΌΞ­Ξ½ΞΏΟ… ΞµΟΞ³Ξ±ΟƒΟ„Ξ·ΟΞ―ΞΏΟ…"
+                    aria-label="Απεικόνιση του εγκαταλελειμμένου εργαστηρίου"
                     aria-describedby="movement-status">
             </canvas>
             <p class="board-caption" id="movement-status">
-                Ξ”Ξ·ΞΌΞΉΞΏΟΟΞ³Ξ·ΟƒΞµ Ξ® ΞΌΟ€ΞµΟ‚ ΟƒΞµ ΞΌΞΉΞ± ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ± ΞΊΞ±ΞΉ Ο‡ΟΞ·ΟƒΞΉΞΌΞΏΟ€ΞΏΞ―Ξ·ΟƒΞµ WASD / Ξ²ΞµΞ»Ξ¬ΞΊΞΉΞ± Ξ³ΞΉΞ± ΞΊΞ―Ξ½Ξ·ΟƒΞ·.
-                ΞΞ¬Ξ½Ξµ ΞΊΞ»ΞΉΞΊ ΟƒΟ„ΞΏ ΟƒΞ·ΞΌΞµΞΉΟ‰ΞΌΞ±Ο„Ξ¬ΟΞΉΞΏ Ξ³ΞΉΞ± Ξ½Ξ± Ο„ΞΏ ΞµΞΎΞµΟ„Ξ¬ΟƒΞµΞΉΟ‚. ΞΞΉ Ο…Ο€ΟΞ»ΞΏΞΉΟ€ΞΏΞΉ Ο€Ξ±Ξ―ΞΊΟ„ΞµΟ‚
-                ΞµΞΌΟ†Ξ±Ξ½Ξ―Ξ¶ΞΏΞ½Ο„Ξ±ΞΉ Ξ¶Ο‰Ξ½Ο„Ξ±Ξ½Ξ¬ ΟƒΟ„ΞΏΞ½ Ο‡ΟΟΞΏ.
+                Δημιούργησε ή μπες σε μια συνεδρία και χρησιμοποίησε WASD / βελάκια για κίνηση.
+                Κάνε κλικ στο σημειωματάριο για να το εξετάσεις. Οι υπόλοιποι παίκτες
+                εμφανίζονται ζωντανά στον χώρο.
             </p>
         </div>
 
         <aside class="room-sidebar">
             <section class="room-card" id="puzzle-progress-card" hidden>
-                <h2>ΞΞΏΞΉΞ½Ξ® Ξ ΟΟΞΏΞ΄ΞΏΟ‚ Ξ“ΟΞ―Ο†Ο‰Ξ½ (US-023)</h2>
-                <p id="puzzle-progress-summary" class="muted-message">Ξ¦ΟΟΟ„Ο‰ΟƒΞ· ΞΊΞΏΞΉΞ½Ξ®Ο‚ Ο€ΟΞΏΟΞ΄ΞΏΟ…...</p>
-                <progress id="puzzle-progress-bar" value="0" max="100" aria-label="Ξ ΟΟΞΏΞ΄ΞΏΟ‚ Ξ³ΟΞ―Ο†Ο‰Ξ½"></progress>
+                <h2>Κοινή Πρόοδος Γρίφων (US-023)</h2>
+                <p id="puzzle-progress-summary" class="muted-message">Φόρτωση κοινής προόδου...</p>
+                <progress id="puzzle-progress-bar" value="0" max="100" aria-label="Πρόοδος γρίφων"></progress>
                 <ul id="puzzle-progress-list"></ul>
             </section>
             <section class="room-card">
-                <h2>Ξ£Ο…Ξ½ΞµΞ΄ΟΞ―Ξ± Ο€Ξ±ΞΉΟ‡Ξ½ΞΉΞ΄ΞΉΞΏΟ</h2>
+                <h2>Συνεδρία παιχνιδιού</h2>
                 <div class="created-session" th:if="${createdSessionCode != null}">
-                    <p>Ξ— ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ± Ξ΄Ξ·ΞΌΞΉΞΏΟ…ΟΞ³Ξ®ΞΈΞ·ΞΊΞµ. ΞΟ‰Ξ΄ΞΉΞΊΟΟ‚ ΟƒΟ…ΞΌΞΌΞµΟ„ΞΏΟ‡Ξ®Ο‚:</p>
+                    <p>Η συνεδρία δημιουργήθηκε. Κωδικός συμμετοχής:</p>
                     <code class="session-code" th:text="${createdSessionCode}">ABC234</code>
                     <p class="session-id">
-                        Ξ‘Ξ½Ξ±Ξ³Ξ½Ο‰ΟΞΉΟƒΟ„ΞΉΞΊΟ: <span th:text="${createdSessionId}">session-id</span>
+                        Αναγνωριστικό: <span th:text="${createdSessionId}">session-id</span>
                     </p>
-                    <p>ΞΞΏΞΉΟΞ¬ΟƒΞΏΟ… Ο„ΞΏΞ½ ΞΊΟ‰Ξ΄ΞΉΞΊΟ ΞΌΞµ Ο„ΞΏΟ…Ο‚ Ο…Ο€ΟΞ»ΞΏΞΉΟ€ΞΏΟ…Ο‚ Ο€Ξ±Ξ―ΞΊΟ„ΞµΟ‚.</p>
+                    <p>Μοιράσου τον κωδικό με τους υπόλοιπους παίκτες.</p>
                 </div>
 
                 <form th:if="${canCreateSession}" th:action="@{/game-sessions}" method="post">
-                    <button type="submit">Ξ”Ξ·ΞΌΞΉΞΏΟ…ΟΞ³Ξ―Ξ± ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ±Ο‚</button>
+                    <button type="submit">Δημιουργία συνεδρίας</button>
                 </form>
                 <p th:unless="${canCreateSession}" class="muted-message">
-                    Ξ“ΞΉΞ± Ο„Ξ· Ξ΄Ξ·ΞΌΞΉΞΏΟ…ΟΞ³Ξ―Ξ± ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ±Ο‚ Ξ±Ο€Ξ±ΞΉΟ„ΞµΞ―Ο„Ξ±ΞΉ ΟƒΟΞ½Ξ΄ΞµΟƒΞ· Ο‡ΟΞ®ΟƒΟ„Ξ·.
-                    Ξ— ΟƒΟΞ½Ξ΄ΞµΟƒΞ· Ο€Ξ±ΟΞ­Ο‡ΞµΟ„Ξ±ΞΉ Ξ±Ο€Ο Ο„ΞΏ US-008.
+                    Για τη δημιουργία συνεδρίας απαιτείται σύνδεση χρήστη.
+                    Η σύνδεση παρέχεται από το US-008.
                 </p>
             </section>
 
             <section class="room-card">
-                <h2>Ξ£Ο…ΞΌΞΌΞµΟ„Ξ­Ο‡ΞΏΞ½Ο„ΞµΟ‚</h2>
+                <h2>Συμμετέχοντες</h2>
                 <p class="muted-message" th:if="${leaveSessionMessage != null}" th:text="${leaveSessionMessage}">
-                    Ξ•Ο€ΞΉΞ²ΞµΞ²Ξ±Ξ―Ο‰ΟƒΞ· Ξ±Ο€ΞΏΟ‡ΟΟΞ·ΟƒΞ·Ο‚.
+                    Επιβεβαίωση αποχώρησης.
                 </p>
                 <p class="muted-message" th:if="${leaveSessionErrorMessage != null}"
                    th:text="${leaveSessionErrorMessage}">
-                    Ξ”ΞµΞ½ Ξ®Ο„Ξ±Ξ½ Ξ΄Ο…Ξ½Ξ±Ο„Ξ® Ξ· Ξ±Ο€ΞΏΟ‡ΟΟΞ·ΟƒΞ· Ξ±Ο€Ο Ο„Ξ· ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ±.
+                    Δεν ήταν δυνατή η αποχώρηση από τη συνεδρία.
                 </p>
                 <div class="created-session" th:if="${joinedSessionCode != null}">
-                    <p>Ξ£Ο…ΞΌΞΌΞµΟ„Ξ­Ο‡ΞµΞΉΟ‚ ΟƒΟ„Ξ· ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ±: <code th:text="${joinedSessionCode}">ABC234</code></p>
-                    <p>Ξ Ξ±Ξ―ΞΊΟ„ΞµΟ‚ (<span th:text="${#sets.size(sessionPlayers)}">1</span>/6):</p>
+                    <p>Συμμετέχεις στη συνεδρία: <code th:text="${joinedSessionCode}">ABC234</code></p>
+                    <p>Παίκτες (<span th:text="${#sets.size(sessionPlayers)}">1</span>/6):</p>
                     <ul>
                         <li th:each="player : ${sessionPlayers}" th:text="${player}">player</li>
                     </ul>
@@ -81,41 +81,41 @@
                 <div id="game-state"
                      th:if="${activeSessionCode != null}"
                      th:attr="data-endpoint=@{/game-sessions/{code}/game(code=${activeSessionCode})}">
-                    <p>ΞΞΏΞΉΞ½Ξ® ΞΊΞ±Ο„Ξ¬ΟƒΟ„Ξ±ΟƒΞ· Ο€Ξ±ΞΉΟ‡Ξ½ΞΉΞ΄ΞΉΞΏΟ: <span id="game-state-text">Ξ¦ΟΟΟ„Ο‰ΟƒΞ·β€¦</span></p>
+                    <p>Κοινή κατάσταση παιχνιδιού: <span id="game-state-text">Φόρτωση…</span></p>
                 </div>
                 <p th:if="${activeSessionCode != null}">
-                    <a th:href="@{/game-sessions/{code}/journal/view(code=${activeSessionCode})}">Ξ†Ξ½ΞΏΞΉΞ³ΞΌΞ± ΞΊΞΏΞΉΞ½ΞΏΟ Ξ·ΞΌΞµΟΞΏΞ»ΞΏΞ³Ξ―ΞΏΟ… β†’</a>
+                    <a th:href="@{/game-sessions/{code}/journal/view(code=${activeSessionCode})}">Άνοιγμα κοινού ημερολογίου →</a>
                 </p>
                 <p class="muted-message" th:if="${joinErrorMessage != null}" th:text="${joinErrorMessage}">
-                    ΞΞ®Ξ½Ο…ΞΌΞ± ΟƒΟ†Ξ¬Ξ»ΞΌΞ±Ο„ΞΏΟ‚.
+                    Μήνυμα σφάλματος.
                 </p>
                 <form th:if="${canCreateSession}" th:action="@{/game-sessions/join}" method="post">
-                    <label for="joinCode">ΞΟ‰Ξ΄ΞΉΞΊΟΟ‚ ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ±Ο‚:</label>
+                    <label for="joinCode">Κωδικός συνεδρίας:</label>
                     <input id="joinCode"
                            name="joinCode"
                            type="text"
                            maxlength="6"
-                           placeholder="Ο€.Ο‡. ABC234"
+                           placeholder="π.χ. ABC234"
                            required>
-                    <button type="submit">Ξ£Ο…ΞΌΞΌΞµΟ„ΞΏΟ‡Ξ® ΟƒΞµ ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ±</button>
+                    <button type="submit">Συμμετοχή σε συνεδρία</button>
                 </form>
                 <form th:if="${canLeaveSession}"
                       th:action="@{/game-sessions/{code}/leave(code=${activeSessionCode})}"
                       method="post">
-                    <button type="submit">Ξ‘Ο€ΞΏΟ‡ΟΟΞ·ΟƒΞ· Ξ±Ο€Ο Ο„Ξ· ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ±</button>
+                    <button type="submit">Αποχώρηση από τη συνεδρία</button>
                 </form>
                 <p th:unless="${canCreateSession}" class="muted-message">
-                    Ξ“ΞΉΞ± ΟƒΟ…ΞΌΞΌΞµΟ„ΞΏΟ‡Ξ® ΟƒΞµ ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ± Ξ±Ο€Ξ±ΞΉΟ„ΞµΞ―Ο„Ξ±ΞΉ ΟƒΟΞ½Ξ΄ΞµΟƒΞ· Ο‡ΟΞ®ΟƒΟ„Ξ·.
+                    Για συμμετοχή σε συνεδρία απαιτείται σύνδεση χρήστη.
                 </p>
             </section>
 
             <section class="room-card" id="shared-state-card"
                      th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
                      th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
-                <h2>ΞΞΏΞΉΞ½Ξ® ΞΊΞ±Ο„Ξ¬ΟƒΟ„Ξ±ΟƒΞ· (US-015)</h2>
-                <p id="shared-state-status" class="muted-message">Ξ£Ο…Ξ³Ο‡ΟΞΏΞ½ΞΉΟƒΞΌΟΟ‚: ΟƒΟΞ½Ξ΄ΞµΟƒΞ·...</p>
+                <h2>Κοινή κατάσταση (US-015)</h2>
+                <p id="shared-state-status" class="muted-message">Συγχρονισμός: σύνδεση...</p>
                 <p id="exit-status" class="muted-message" role="status" aria-live="polite">
-                    Ξ— Ξ­ΞΎΞΏΞ΄ΞΏΟ‚ ΞµΞ―Ξ½Ξ±ΞΉ ΞΊΞ»ΞµΞΉΞ΄Ο‰ΞΌΞ­Ξ½Ξ·. Ξ›ΟΟƒΟ„Ξµ Ο„ΞΏ ΟƒΞµΞ½Ο„ΞΏΟΞΊΞΉ Ξ³ΞΉΞ± Ξ½Ξ± Ξ±Ο€ΞΏΞΊΟ„Ξ®ΟƒΞµΟ„Ξµ Ο„ΞΏ ΞΊΞ»ΞµΞΉΞ΄Ξ―.
+                    Η έξοδος είναι κλειδωμένη. Λύστε το σεντούκι για να αποκτήσετε το κλειδί.
                 </p>
                 <p id="stage-status" class="muted-message" role="status" aria-live="polite"></p>
                 <ul id="shared-state-list"></ul>
@@ -133,7 +133,7 @@
             <section class="room-card" id="routes-card"
                      th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
                      th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
-                <h2>Ξ”ΞΉΞ±Ξ΄ΟΞΏΞΌΞ­Ο‚ (US-036)</h2>
+                <h2>Διαδρομές (US-036)</h2>
                 <p id="objective-status" class="muted-message" role="status" aria-live="polite"></p>
                 <p id="route-message" role="status" aria-live="polite"></p>
                 <div id="routes-list"></div>
@@ -143,10 +143,10 @@
                      th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
                      th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
 
-                <h2>Ξ•Ο€ΞΉΞ»ΞΏΞ³Ξ® Ξ±Ο€ΞΏΟƒΟ„ΞΏΞ»Ξ®Ο‚ (US-048)</h2>
+                <h2>Επιλογή αποστολής (US-048)</h2>
 
                 <p id="mission-selection-status" class="muted-message" role="status" aria-live="polite">
-                    Ξ¦ΟΟΟ„Ο‰ΟƒΞ· Ξ±Ο€ΞΏΟƒΟ„ΞΏΞ»ΟΞ½...
+                    Φόρτωση αποστολών...
                 </p>
                 <ul id="mission-selection-list"></ul>
                 <p id="mission-selection-message" role="status" aria-live="polite"></p>
@@ -156,20 +156,20 @@
                      th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
                      th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
 
-                <h2>Ξ ΟΟΞΏΞ΄ΞΏΟ‚ Ξ±Ο€ΞΏΟƒΟ„ΞΏΞ»Ξ®Ο‚ (US-049)</h2>
+                <h2>Πρόοδος αποστολής (US-049)</h2>
 
                 <p id="mission-progress-status" class="muted-message"
                    role="status" aria-live="polite">
-                    Ξ¦ΟΟΟ„Ο‰ΟƒΞ· ΞΊΞ±Ο„Ξ¬ΟƒΟ„Ξ±ΟƒΞ·Ο‚ Ξ±Ο€ΞΏΟƒΟ„ΞΏΞ»Ξ®Ο‚...
+                    Φόρτωση κατάστασης αποστολής...
                 </p>
 
                 <p id="mission-progress-summary">
-                    0/2 Ξ²Ξ±ΟƒΞΉΞΊΞ­Ο‚ Ο€ΟΞΏΟ‹Ο€ΞΏΞΈΞ­ΟƒΞµΞΉΟ‚ ΞΏΞ»ΞΏΞΊΞ»Ξ®ΟΟ‰ΟƒΞ·Ο‚
+                    0/2 βασικές προϋποθέσεις ολοκλήρωσης
                 </p>
 
                 <progress id="mission-progress-bar"
                           value="0" max="2"
-                          aria-label="Ξ ΟΟΞΏΞ΄ΞΏΟ‚ Ξ²Ξ±ΟƒΞΉΞΊΟΞ½ Ο€ΟΞΏΟ‹Ο€ΞΏΞΈΞ­ΟƒΞµΟ‰Ξ½ Ξ±Ο€ΞΏΟƒΟ„ΞΏΞ»Ξ®Ο‚">
+                          aria-label="Πρόοδος βασικών προϋποθέσεων αποστολής">
                 </progress>
 
                 <ul id="mission-requirements-list"></ul>
@@ -179,7 +179,7 @@
                 <p id="mission-duration"></p>
 
                 <button type="button" id="mission-complete-button" disabled>
-                    ΞΞ»ΞΏΞΊΞ»Ξ®ΟΟ‰ΟƒΞ· Ξ±Ο€ΞΏΟƒΟ„ΞΏΞ»Ξ®Ο‚
+                    Ολοκλήρωση αποστολής
                 </button>
 
                 <p id="mission-completion-message"
@@ -190,11 +190,11 @@
             <section class="room-card" id="puzzle-card"
                      th:if="${activeSessionId != null or createdSessionId != null or joinedSessionId != null}"
                      th:data-session-id="${activeSessionId != null ? activeSessionId : (createdSessionId != null ? createdSessionId : joinedSessionId)}">
-                <h2>Ξ“ΟΞ―Ο†ΞΏΞΉ (US-022)</h2>
+                <h2>Γρίφοι (US-022)</h2>
                 <div id="puzzle-list"></div>
             </section>
 
-            <a class="back-link" th:href="@{/}">β† Ξ•Ο€ΞΉΟƒΟ„ΟΞΏΟ†Ξ® ΟƒΟ„Ξ·Ξ½ Ξ‘ΟΟ‡ΞΉΞΊΞ®</a>
+            <a class="back-link" th:href="@{/}">← Επιστροφή στην Αρχική</a>
         </aside>
     </section>
 
@@ -203,10 +203,10 @@
             <button type="button"
                     id="close-inspection-dialog"
                     class="close-inspection-dialog"
-                    aria-label="ΞΞ»ΞµΞ―ΟƒΞΉΞΌΞΏ">
+                    aria-label="Κλείσιμο">
                 &times;
             </button>
-            <p class="eyebrow">Ξ•ΞΎΞ­Ο„Ξ±ΟƒΞ· Ξ±Ξ½Ο„ΞΉΞΊΞµΞΉΞΌΞ­Ξ½ΞΏΟ…</p>
+            <p class="eyebrow">Εξέταση αντικειμένου</p>
             <h2 id="inspection-object-name"></h2>
             <p id="inspection-object-description"></p>
         </div>
@@ -227,4 +227,3 @@
 <script th:src="@{/js/mission-selection.js}" defer></script>
 </body>
 </html>
-

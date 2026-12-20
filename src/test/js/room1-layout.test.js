@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -147,7 +147,7 @@ test('the skeleton renderer exposes backend-aligned obstacles and painters for l
     assert.deepEqual(plain(room1.getObstacles()), plain(obstacles));
     assert.deepEqual(plain(room1.getExitPoints().map((p) => p.id)), ['door-left', 'door-right', 'door-top']);
     assert.deepEqual(plain(room1.getSpawn()), plain(layout.spawn));
-    assert.equal(layout.doors.find((door) => door.id === 'door-top').label, 'Ξ¤ΞµΞ»ΞΉΞΊΟ Ξ΄Ο‰ΞΌΞ¬Ο„ΞΉΞΏ');
+    assert.equal(layout.doors.find((door) => door.id === 'door-top').label, 'Τελικό δωμάτιο');
 
     const painted = [];
     const fallbacks = [];
@@ -172,4 +172,28 @@ test('the skeleton renderer exposes backend-aligned obstacles and painters for l
     });
     room1.drawFurnitureLayer(ctx);
     assert.deepEqual(painted, ['crates']);
+
+    const depthItems = room1.getDepthItems();
+    const expectedDepthItems = layout.furniture
+        .filter((item) => !item.legacy && item.layer !== 'wall' && item.layer !== 'foreground')
+        .map((item) => ({ id: item.id, depth: item.y + item.h }));
+
+    assert.deepEqual(
+        plain(depthItems.map((item) => ({ id: item.id, depth: item.depth }))),
+        plain(expectedDepthItems)
+    );
+
+    painted.length = 0;
+    const crateDepthItem = depthItems.find((item) => item.id === 'crates');
+    assert.ok(crateDepthItem);
+    crateDepthItem.draw(ctx);
+    assert.deepEqual(painted, ['crates']);
+
+    const foregroundCalls = [];
+    room1.drawForegroundLayer({
+        fillRect() {
+            foregroundCalls.push('foreground');
+        }
+    });
+    assert.deepEqual(foregroundCalls, []);
 });

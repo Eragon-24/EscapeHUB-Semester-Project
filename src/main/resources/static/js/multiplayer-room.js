@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
     'use strict';
 
     var canvas = document.getElementById('room-canvas');
@@ -131,7 +131,7 @@
 
         context.fillStyle = '#dce1dc';
         context.font = 'bold 17px sans-serif';
-        context.fillText('Ξ•Ξ“ΞΞ‘Ξ¤Ξ‘Ξ›Ξ•Ξ›Ξ•Ξ™ΞΞΞ•ΞΞ Ξ•Ξ΅Ξ“Ξ‘Ξ£Ξ¤Ξ—Ξ΅Ξ™Ξ', 95, 125);
+        context.fillText('ΕΓΚΑΤΑΛΕΛΕΙΜΜΕΝΟ ΕΡΓΑΣΤΗΡΙΟ', 95, 125);
 
         drawLegacyObject('lab-bench', drawDesk);
         drawLegacyObject('notebook', drawNotebook);
@@ -139,9 +139,7 @@
         drawLegacyObject('door-top', drawFinalRoomDoor);
 
         if (room1) {
-            room1.drawFurnitureLayer(context);
             room1.drawDoorLayer(context);
-            room1.drawMarkerLayer(context);
         }
     }
 
@@ -160,7 +158,7 @@
 
         context.fillStyle = '#eedebe';
         context.font = 'bold 14px sans-serif';
-        context.fillText('Ξ Ξ‘Ξ“ΞΞΞ£', 245, 174);
+        context.fillText('ΠΑΓΚΟΣ', 245, 174);
     }
 
     function drawNotebook() {
@@ -175,7 +173,7 @@
 
         context.fillStyle = '#ebe6d6';
         context.font = '12px sans-serif';
-        context.fillText('Ξ£Ξ·ΞΌΞµΞΉΟ‰ΞΌΞ±Ο„Ξ¬ΟΞΉΞΏ', 260, 265);
+        context.fillText('Σημειωματάριο', 260, 265);
     }
 
     function drawChest() {
@@ -196,7 +194,7 @@
         context.fillRect(738, 238, 24, 30);
         context.fillStyle = '#ebe6d6';
         context.font = '12px sans-serif';
-        context.fillText('Ξ£ΞµΞ½Ο„ΞΏΟΞΊΞΉ', 718, 329);
+        context.fillText('Σεντούκι', 718, 329);
     }
 
     function drawFinalRoomDoor() {
@@ -213,7 +211,7 @@
 
         context.fillStyle = '#ebe6d6';
         context.font = 'bold 12px sans-serif';
-        context.fillText('Ξ¤Ξ•Ξ›Ξ™ΞΞ Ξ”Ξ©ΞΞ‘Ξ¤Ξ™Ξ', 420, 78);
+        context.fillText('ΤΕΛΙΚΟ ΔΩΜΑΤΙΟ', 420, 78);
     }
 
     function drawPlayerAvatar(x, y, label, fillColor, strokeColor) {
@@ -280,7 +278,7 @@
                     drawPlayerAvatar(
                         localX,
                         localY,
-                        'Εσύ',
+                        '\u0395\u03c3\u03cd',
                         '#2a9d8f',
                         '#a8e6cf'
                     );
@@ -333,7 +331,7 @@
             drawPlayerAvatar(
                 localPlayer.x,
                 localPlayer.y,
-                'Εσύ',
+                '\u0395\u03c3\u03cd',
                 '#2a9d8f',
                 '#a8e6cf'
             );
@@ -474,14 +472,14 @@
         var bar = document.getElementById('puzzle-progress-bar');
         var list = document.getElementById('puzzle-progress-list');
         if (!summary || !bar || !list || !progress) return;
-        summary.textContent = 'Ξ›Ο…ΞΌΞ­Ξ½ΞΏΞΉ Ξ³ΟΞ―Ο†ΞΏΞΉ: ' + progress.solvedCount + '/'
+        summary.textContent = 'Λυμένοι γρίφοι: ' + progress.solvedCount + '/'
             + progress.totalPuzzles + ' (' + progress.completionPercentage + '%)';
         bar.value = progress.completionPercentage;
         list.textContent = '';
         progress.puzzles.forEach(function (puzzle) {
             var item = document.createElement('li');
             var title = document.createElement('strong');
-            title.textContent = puzzle.title + ' β€” ' + (puzzle.solved ? 'Ξ›Ο…ΞΌΞ­Ξ½ΞΏΟ‚' : 'Ξ•ΞΊΞΊΟΞµΞΌΞµΞ―');
+            title.textContent = puzzle.title + ' — ' + (puzzle.solved ? 'Λυμένος' : 'Εκκρεμεί');
             item.appendChild(title);
             if (puzzle.description) {
                 var description = document.createElement('p');
@@ -502,15 +500,15 @@
                 if (!response.ok) {
                     clearPuzzleProgress();
                     if (response.status === 401) {
-                        setPuzzleProgressMessage('Ξ£Ο…Ξ½Ξ΄Ξ­ΟƒΞΏΟ… Ξ³ΞΉΞ± Ξ½Ξ± Ξ΄ΞµΞΉΟ‚ Ο„Ξ·Ξ½ ΞΊΞΏΞΉΞ½Ξ® Ο€ΟΟΞΏΞ΄ΞΏ.');
+                        setPuzzleProgressMessage('Συνδέσου για να δεις την κοινή πρόοδο.');
                     } else if (response.status === 403) {
-                        setPuzzleProgressMessage('Ξ”ΞµΞ½ Ξ­Ο‡ΞµΞΉΟ‚ Ο€ΟΟΟƒΞ²Ξ±ΟƒΞ· ΟƒΟ„Ξ·Ξ½ Ο€ΟΟΞΏΞ΄ΞΏ Ξ±Ο…Ο„Ξ®Ο‚ Ο„Ξ·Ο‚ ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ±Ο‚.');
+                        setPuzzleProgressMessage('Δεν έχεις πρόσβαση στην πρόοδο αυτής της συνεδρίας.');
                     } else if (response.status === 404) {
-                        setPuzzleProgressMessage('Ξ— ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ± Ξ΄ΞµΞ½ Ξ²ΟΞ­ΞΈΞ·ΞΊΞµ.');
+                        setPuzzleProgressMessage('Η συνεδρία δεν βρέθηκε.');
                     } else if (response.status === 409) {
-                        setPuzzleProgressMessage('Ξ— ΟƒΟ…Ξ½ΞµΞ΄ΟΞ―Ξ± Ξ΄ΞµΞ½ ΞµΞ―Ξ½Ξ±ΞΉ Ο€Ξ»Ξ­ΞΏΞ½ ΞµΞ½ΞµΟΞ³Ξ®.');
+                        setPuzzleProgressMessage('Η συνεδρία δεν είναι πλέον ενεργή.');
                     } else {
-                        setPuzzleProgressMessage('Ξ”ΞµΞ½ Ξ®Ο„Ξ±Ξ½ Ξ΄Ο…Ξ½Ξ±Ο„Ξ® Ξ· Ο†ΟΟΟ„Ο‰ΟƒΞ· Ο„Ξ·Ο‚ ΞΊΞΏΞΉΞ½Ξ®Ο‚ Ο€ΟΞΏΟΞ΄ΞΏΟ….');
+                        setPuzzleProgressMessage('Δεν ήταν δυνατή η φόρτωση της κοινής προόδου.');
                     }
                     return null;
                 }
@@ -521,7 +519,7 @@
             })
             .catch(function () {
                 clearPuzzleProgress();
-                setPuzzleProgressMessage('Ξ ΟΞΏΟƒΟ‰ΟΞΉΞ½Ο ΟƒΟ†Ξ¬Ξ»ΞΌΞ± ΟƒΟΞ½Ξ΄ΞµΟƒΞ·Ο‚. ΞΞ± Ξ³Ξ―Ξ½ΞµΞΉ Ξ½Ξ­Ξ± Ο€ΟΞΏΟƒΟ€Ξ¬ΞΈΞµΞΉΞ±.');
+                setPuzzleProgressMessage('Προσωρινό σφάλμα σύνδεσης. Θα γίνει νέα προσπάθεια.');
             });
     }
 

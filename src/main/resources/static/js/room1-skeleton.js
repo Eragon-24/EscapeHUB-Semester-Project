@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Room 1 (hub / spawn) - skeleton renderer.
  *
  * Draws simple placeholders (rectangles + labels) on the existing canvas of
