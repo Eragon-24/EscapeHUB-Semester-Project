@@ -133,3 +133,29 @@ The visual consistency work is considered complete when:
 - Shared visual components can be reused between rooms.
 - Existing gameplay and collision behavior remains functional.
 - The final result has been checked across all four rooms.
+
+## 11. Initial Rendering API Contract
+
+The shared rendering engine is implemented in
+`src/main/resources/static/js/room-renderer.js`.
+
+It exposes `window.EscapeHubRoomRenderer`:
+
+- `sortByDepth(items)`: returns a new array sorted from back to front.
+- `renderFrame(context, layers)`: executes the shared rendering pipeline.
+
+Each depth-sorted item must provide:
+
+- `id`: stable object or actor identifier.
+- `depth`: finite vertical depth value.
+- `draw(context, item)`: drawing function.
+
+The room adapter is responsible for calculating the depth reference point.
+For ordinary objects this should represent their bottom/base position.
+For players it should represent their feet position.
+
+Equal depth values preserve insertion order.
+
+The renderer is independent of room layout, player movement, collision detection
+and gameplay state. Room-specific code supplies the drawing callbacks and
+depth-sorted items.
