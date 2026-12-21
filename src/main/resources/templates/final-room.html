@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="el" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${roomName} + ' - EscapeHub'">EscapeHub - Τελικό Δωμάτιο</title>
+    <link rel="stylesheet" th:href="@{/css/multiplayer-room.css}">
+    <link rel="stylesheet" th:href="@{/css/final-room.css}">
+</head>
+<body class="multiplayer-room-page">
+<main class="multiplayer-shell">
+    <header class="room-header">
+        <p class="eyebrow">EscapeHub · Room View</p>
+        <h1 th:text="${roomName}">Τελικό Δωμάτιο</h1>
+        <p class="room-description" th:text="${roomDescription}">
+            Ένας ευρύχωρος, τετράγωνος χώρος με έναν διάδρομο εισόδου στο κάτω μέρος.
+        </p>
+    </header>
+
+    <section class="room-layout top-down-room-layout" aria-label="Κάτοψη τελικού δωματίου">
+        <div class="room-board-panel top-down-room-board-panel">
+            <canvas id="final-room-canvas"
+                    width="1000"
+                    height="1120"
+                    tabindex="0"
+                    aria-label="Τετράγωνο δωμάτιο με κολώνες, αντικείμενα και κεντρικό μηχανισμό">
+                Τετράγωνο δωμάτιο με κολώνες, αντικείμενα και κεντρικό μηχανισμό.
+            </canvas>
+            <p class="board-caption">
+                Ο παίκτης ξεκινά στη βάση του διαδρόμου. Κινήσου με WASD ή τα βελάκια.
+                Πλησίασε το κίτρινο αστέρι και πάτησε E για να το πάρεις. Οι πλευρικές πόρτες
+                οδηγούν στους αντίστοιχους θαλάμους.
+                Τα γκρι, μπλε και ροζ αντικείμενα εμποδίζουν την κίνηση.
+            </p>
+            <p id="main-star-status" class="board-caption" role="status" aria-live="polite">
+                Η αλληλεπίδραση με τα μπλε και το ροζ αντικείμενο θα υλοποιηθεί αργότερα.
+            </p>
+            <p id="inventory-status" class="board-caption" role="status" aria-live="polite">
+                Απόθεμα: Κενό
+            </p>
+        </div>
+    </section>
+</main>
+<script th:src="@{/js/final-room.js}" defer></script>
+</body>
+</html>

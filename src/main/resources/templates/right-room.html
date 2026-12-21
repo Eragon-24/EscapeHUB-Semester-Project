@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="el" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${roomName} + ' - EscapeHub'">EscapeHub - Δεξιός Θάλαμος</title>
+    <link rel="stylesheet" th:href="@{/css/multiplayer-room.css}">
+    <link rel="stylesheet" th:href="@{/css/final-room.css}">
+</head>
+<body class="multiplayer-room-page">
+<main class="multiplayer-shell">
+    <header class="room-header">
+        <p class="eyebrow">EscapeHub · Room View</p>
+        <h1 th:text="${roomName}">Δεξιός Θάλαμος</h1>
+        <p class="room-description" th:text="${roomDescription}">
+            Ένας στενός, ορθογώνιος χώρος με διάδρομο στην κορυφή, συνδεδεμένο από αριστερά.
+        </p>
+    </header>
+
+    <section class="room-layout top-down-room-layout" aria-label="Κάτοψη δεξιού θαλάμου">
+        <div class="room-board-panel top-down-room-board-panel">
+            <canvas id="right-room-canvas"
+                    width="1000"
+                    height="900"
+                    tabindex="0"
+                    aria-label="Στενός ορθογώνιος θάλαμος με μωβ αντικείμενο και κίτρινο συλλεκτικό αστέρι">
+                Στενός ορθογώνιος θάλαμος με μωβ αντικείμενο και κίτρινο συλλεκτικό αστέρι.
+            </canvas>
+            <p class="board-caption">
+                Κινήσου με WASD ή τα βελάκια. Η αριστερή σύνδεση επιστρέφει στο Τελικό Δωμάτιο.
+                Πλησίασε το κίτρινο αστέρι και πάτησε E για να το πάρεις.
+            </p>
+            <p id="item-status" class="board-caption" role="status" aria-live="polite">
+                Το μωβ αντικείμενο προορίζεται για αλληλεπίδραση σε επόμενη φάση.
+            </p>
+            <p id="inventory-status" class="board-caption" role="status" aria-live="polite">
+                Απόθεμα: Κενό
+            </p>
+        </div>
+    </section>
+</main>
+<script th:src="@{/js/right-room.js}" defer></script>
+</body>
+</html>
