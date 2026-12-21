@@ -37,29 +37,29 @@
         { id: 'zone-east', label: 'Ανατολική πτέρυγα', rect: { x: 640, y: 330, w: 245, h: 240 } }
     ];
 
-    // New furniture is visual-only until its collision rules are added to the backend.
+    // Physical floor-level furniture has matching client and server collision bounds.
     // style => placeholder colours (see STYLES in room1-skeleton.js).
     var FURNITURE = [
         // --- legacy drawings; collidable rectangles mirror the backend ---
-        { id: 'lab-bench', label: 'Πάγκος', legacy: true, collidable: true,
+        { id: 'lab-bench', label: 'Πάγκος', legacy: true, collidable: true, depthGroup: 'lab-bench',
             x: 150, y: 180, w: 270, h: 110, style: 'wood' },
-        { id: 'notebook', label: 'Σημειωματάριο', legacy: true, collidable: false,
+        { id: 'notebook', label: 'Σημειωματάριο', legacy: true, collidable: false, depthGroup: 'lab-bench',
             x: 272, y: 207, w: 42, h: 32, style: 'board' },
         { id: 'chest', label: 'Σεντούκι', legacy: true, collidable: true,
             x: 680, y: 195, w: 140, h: 110, style: 'wood' },
 
         // --- new visual-only placeholders ---
-        { id: 'chem-shelf', label: 'Ράφι αντιδραστηρίων', collidable: false,
+        { id: 'chem-shelf', label: 'Ράφι αντιδραστηρίων', collidable: true,
             x: 560, y: 98, w: 130, h: 36, style: 'metal' },
-        { id: 'fume-hood', label: 'Απαγωγός αερίων', collidable: false,
+        { id: 'fume-hood', label: 'Απαγωγός αερίων', collidable: true,
             x: 735, y: 98, w: 125, h: 56, style: 'glass' },
-        { id: 'power-console', label: 'Κονσόλα ρεύματος', collidable: false,
+        { id: 'power-console', label: 'Κονσόλα ρεύματος', collidable: true,
             x: 420, y: 335, w: 120, h: 60, style: 'console' },
-        { id: 'lab-table', label: 'Τραπέζι πειραμάτων', collidable: false,
+        { id: 'lab-table', label: 'Τραπέζι πειραμάτων', collidable: true,
             x: 190, y: 395, w: 150, h: 55, style: 'metal' },
-        { id: 'old-computer', label: 'Παλιός υπολογιστής', collidable: false,
+        { id: 'old-computer', label: 'Παλιός υπολογιστής', collidable: true,
             x: 725, y: 500, w: 125, h: 55, style: 'console' },
-        { id: 'crates', label: 'Κιβώτια', collidable: false,
+        { id: 'crates', label: 'Κιβώτια', collidable: true,
             x: 100, y: 495, w: 100, h: 60, style: 'crate' },
 
         // --- wall-mounted / non-blocking ---

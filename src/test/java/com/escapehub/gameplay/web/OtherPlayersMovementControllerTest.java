@@ -1,3 +1,4 @@
+
 package com.escapehub.gameplay.web;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -28,18 +29,21 @@ class OtherPlayersMovementControllerTest {
 
     @BeforeEach
     void setUp() {
-        final InMemoryGameSessionRepository sessionRepository = new InMemoryGameSessionRepository();
+        final InMemoryGameSessionRepository sessionRepository =
+                new InMemoryGameSessionRepository();
         final InMemorySessionParticipantsRepository participantsRepository =
                 new InMemorySessionParticipantsRepository();
         final CreateGameSessionService createService =
                 new CreateGameSessionService(sessionRepository);
         final JoinGameSessionService joinService =
                 new JoinGameSessionService(sessionRepository, participantsRepository);
-        final OtherPlayersMovementService movementService = new OtherPlayersMovementService(
-                new InMemorySessionPlayerPositionsRepository(),
-                sessionRepository,
-                participantsRepository
-        );
+        final OtherPlayersMovementService movementService =
+                new OtherPlayersMovementService(
+                        new InMemorySessionPlayerPositionsRepository(),
+                        sessionRepository,
+                        participantsRepository
+                );
+
         session = createService.createSession("player1");
         joinService.joinSession(session.joinCode(), "player2");
 
@@ -56,16 +60,16 @@ class OtherPlayersMovementControllerTest {
         mockMvc.perform(put("/api/v1/game-sessions/{id}/player-position", session.id())
                         .principal(player2)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"x\": 520.0, \"y\": 360.0}"))
+                        .content("{\"x\": 620.0, \"y\": 360.0}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.x").value(520.0))
+                .andExpect(jsonPath("$.x").value(620.0))
                 .andExpect(jsonPath("$.y").value(360.0));
 
         mockMvc.perform(get("/api/v1/game-sessions/{id}/other-players", session.id())
                         .principal(player1))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].username").value("player2"))
-                .andExpect(jsonPath("$[0].position.x").value(520.0))
+                .andExpect(jsonPath("$[0].position.x").value(620.0))
                 .andExpect(jsonPath("$[0].position.y").value(360.0));
 
         mockMvc.perform(delete("/api/v1/game-sessions/{id}/player-position", session.id())
@@ -99,6 +103,7 @@ class OtherPlayersMovementControllerTest {
     void shouldReturnUnauthorizedForUnauthenticatedRequests() throws Exception {
         mockMvc.perform(get("/api/v1/game-sessions/{id}/other-players", session.id()))
                 .andExpect(status().isUnauthorized());
+
         mockMvc.perform(delete("/api/v1/game-sessions/{id}/player-position", session.id()))
                 .andExpect(status().isUnauthorized());
 
@@ -106,6 +111,7 @@ class OtherPlayersMovementControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"x\": 480, \"y\": 490}"))
                 .andExpect(status().isUnauthorized());
+
         mockMvc.perform(get("/api/v1/game-sessions/{id}/player-position", session.id()))
                 .andExpect(status().isUnauthorized());
     }
@@ -122,11 +128,11 @@ class OtherPlayersMovementControllerTest {
         mockMvc.perform(get("/api/v1/game-sessions/{id}/other-players", UUID.randomUUID())
                         .principal(player1))
                 .andExpect(status().isNotFound());
+
         mockMvc.perform(delete("/api/v1/game-sessions/{id}/player-position", session.id())
                         .principal(intruder))
                 .andExpect(status().isForbidden());
     }
-
 
     @Test
     void shouldFetchAuthenticatedPlayersOwnPositionViaHttp() throws Exception {
@@ -162,7 +168,6 @@ class OtherPlayersMovementControllerTest {
                         .principal(intruder))
                 .andExpect(status().isForbidden());
     }
-
 
     @Test
     void shouldReturnBadRequestWhenCoordinatesAreMissing() throws Exception {
