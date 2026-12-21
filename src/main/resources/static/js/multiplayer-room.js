@@ -105,30 +105,48 @@
         }
     }
 
+
     function drawBackground() {
+        if (window.EscapeHubRoom1Art) {
+            window.EscapeHubRoom1Art.drawBackground(context);
+            return;
+        }
+
+        // Compatibility fallback.
         context.fillStyle = '#0c1017';
         context.fillRect(0, 0, 960, 640);
+
         context.fillStyle = '#161d26';
         context.beginPath();
         context.roundRect(35, 58, 890, 540, 18);
         context.fill();
+
         context.strokeStyle = '#5d6f7d';
         context.lineWidth = 5;
         context.stroke();
     }
 
     function drawFloor() {
-        context.fillStyle = '#30393e';
-        context.fillRect(75, 95, 810, 475);
-        drawGrid();
-        if (room1) room1.drawFloorLayer(context);
-        context.strokeStyle = '#69777c';
-        context.lineWidth = 3;
-        context.strokeRect(75, 95, 810, 475);
-        context.fillStyle = '#dce1dc';
-        context.font = 'bold 17px sans-serif';
-        context.fillText('ΕΓΚΑΤΑΛΕΛΕΙΜΜΕΝΟ ΕΡΓΑΣΤΗΡΙΟ', 95, 125);
+        if (window.EscapeHubRoom1Art) {
+            window.EscapeHubRoom1Art.drawFloor(context);
+        } else {
+            // Compatibility fallback.
+            context.fillStyle = '#30393e';
+            context.fillRect(75, 95, 810, 475);
+
+            drawGrid();
+
+            context.strokeStyle = '#69777c';
+            context.lineWidth = 3;
+            context.strokeRect(75, 95, 810, 475);
+        }
+
+        // Keep existing room decorations.
+        if (room1) {
+            room1.drawFloorLayer(context);
+        }
     }
+
 
     function drawBackObjects() {
         drawLegacyObject('door-top', drawFinalRoomDoor);
@@ -200,10 +218,6 @@
         context.beginPath();
         context.arc(514, 118, 4, 0, Math.PI * 2);
         context.fill();
-
-        context.fillStyle = '#ebe6d6';
-        context.font = 'bold 12px sans-serif';
-        context.fillText('ΤΕΛΙΚΟ ΔΩΜΑΤΙΟ', 420, 78);
     }
 
     function drawPlayerAvatar(x, y, label, fillColor, strokeColor) {
@@ -601,7 +615,7 @@
             pushLocalPosition();
         }
     });
-
+    window.addEventListener('room1ArtAssetsLoaded', render);6
     render();
 
 
