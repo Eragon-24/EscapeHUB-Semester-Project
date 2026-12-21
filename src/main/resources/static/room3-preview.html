@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Room 3 - UI skeleton preview</title>
+    <link rel="stylesheet" href="/css/multiplayer-room.css">
+</head>
+<body class="multiplayer-room-page">
+<main class="multiplayer-shell">
+    <header class="room-header">
+        <p class="eyebrow">EscapeHub · Room 3 · UI skeleton</p>
+        <h1>Αίθουσα Δεδομένων</h1>
+        <p class="room-description">
+            Προεπισκόπηση της διάταξης του Room 3 (μόνο εικόνα). Δεν υπάρχουν γρίφοι, κλειδαριές,
+            κίνηση ή μετάβαση δωματίων. Προσθέστε <code>?room3Debug=1</code> στη διεύθυνση για ζώνες,
+            σημεία εισόδου και anchors.
+        </p>
+    </header>
+    <div class="room-board-panel">
+        <canvas id="room3-canvas" width="960" height="640" style="display:block;width:100%;height:auto"
+                aria-label="Απεικόνιση του Room 3"></canvas>
+        <p class="board-caption">
+            Κίτρινο <strong>?</strong> = υποψήφια θέση γρίφου · μπλε <strong>i</strong> = σημείο hint ·
+            κίτρινος κύκλος = σημείο εμφάνισης από το Δωμάτιο 1.
+        </p>
+    </div>
+</main>
+<script src="/js/room3-layout.js"></script>
+<script src="/js/room3-skeleton.js"></script>
+<script src="/js/room3-preview.js"></script>
+</body>
+</html>
