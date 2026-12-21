@@ -18,6 +18,19 @@ public final class RoomMovementValidator {
     private static final MovementObstacle CHEST = new MovementObstacle(680, 195, 820, 305);
     private static final MovementObstacle EXIT_DOOR = new MovementObstacle(430, 92, 530, 142);
 
+    private static final MovementObstacle CHEM_SHELF =
+            new MovementObstacle(560, 98, 690, 134);
+    private static final MovementObstacle FUME_HOOD =
+            new MovementObstacle(735, 98, 860, 154);
+    private static final MovementObstacle POWER_CONSOLE =
+            new MovementObstacle(420, 335, 540, 395);
+    private static final MovementObstacle LAB_TABLE =
+            new MovementObstacle(190, 395, 340, 450);
+    private static final MovementObstacle OLD_COMPUTER =
+            new MovementObstacle(725, 500, 850, 555);
+    private static final MovementObstacle CRATES =
+            new MovementObstacle(100, 495, 200, 555);
+
     private final MovementArea movementArea;
     private final double characterRadius;
 
@@ -50,7 +63,17 @@ public final class RoomMovementValidator {
                 ROOM_TOP + PLAYER_RADIUS,
                 ROOM_RIGHT - PLAYER_RADIUS,
                 ROOM_BOTTOM - PLAYER_RADIUS,
-                List.of(DESK, CHEST, EXIT_DOOR)
+                List.of(
+                    DESK,
+                    CHEST,
+                    EXIT_DOOR,
+                    CHEM_SHELF,
+                    FUME_HOOD,
+                    POWER_CONSOLE,
+                    LAB_TABLE,
+                    OLD_COMPUTER,
+                    CRATES
+            )
         );
         return new RoomMovementValidator(area, PLAYER_RADIUS);
     }

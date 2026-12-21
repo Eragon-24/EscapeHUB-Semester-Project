@@ -17,7 +17,6 @@
     var moveStep = 12;
     var localPlayer = { x: 480, y: 490 };
     var positionInitialized = false;
-    var exitUnlocked = false;
 
     window.escapeHubGetPlayerPosition = function () {
         return {
@@ -28,7 +27,8 @@
 
     var otherPlayers = [];
     var pollIntervalMs = 30;
-    var obstacles = [
+    var room1 = window.EscapeHubRoom1 || null;
+    var obstacles = room1 ? room1.getObstacles() : [
         { minX: 150, minY: 180, maxX: 420, maxY: 290 },
         { minX: 680, minY: 195, maxX: 820, maxY: 305 },
         { minX: 430, minY: 92, maxX: 530, maxY: 142 }
@@ -105,7 +105,14 @@
         }
     }
 
-    function drawRoom() {
+
+    function drawBackground() {
+        if (window.EscapeHubRoom1Art) {
+            window.EscapeHubRoom1Art.drawBackground(context);
+            return;
+        }
+
+        // Compatibility fallback.
         context.fillStyle = '#0c1017';
         context.fillRect(0, 0, 960, 640);
 
@@ -117,23 +124,39 @@
         context.strokeStyle = '#5d6f7d';
         context.lineWidth = 5;
         context.stroke();
+    }
 
-        context.fillStyle = '#30393e';
-        context.fillRect(75, 95, 810, 475);
-        drawGrid();
+    function drawFloor() {
+        if (window.EscapeHubRoom1Art) {
+            window.EscapeHubRoom1Art.drawFloor(context);
+        } else {
+            // Compatibility fallback.
+            context.fillStyle = '#30393e';
+            context.fillRect(75, 95, 810, 475);
 
-        context.strokeStyle = '#69777c';
-        context.lineWidth = 3;
-        context.strokeRect(75, 95, 810, 475);
+            drawGrid();
 
-        context.fillStyle = '#dce1dc';
-        context.font = 'bold 17px sans-serif';
-        context.fillText('ΕΓΚΑΤΑΛΕΛΕΙΜΜΕΝΟ ΕΡΓΑΣΤΗΡΙΟ', 95, 125);
+            context.strokeStyle = '#69777c';
+            context.lineWidth = 3;
+            context.strokeRect(75, 95, 810, 475);
+        }
 
-        drawDesk();
-        drawNotebook();
-        drawChest();
-        drawExit();
+        // Keep existing room decorations.
+        if (room1) {
+            room1.drawFloorLayer(context);
+        }
+    }
+
+
+    function drawBackObjects() {
+        drawLegacyObject('door-top', drawFinalRoomDoor);
+        if (room1) room1.drawDoorLayer(context);
+    }
+
+    function drawLegacyObject(id, defaultPainter) {
+        if (!room1 || !room1.drawLegacyObject(context, id, defaultPainter)) {
+            defaultPainter();
+        }
     }
 
     function drawDesk() {
@@ -184,21 +207,17 @@
         context.fillText('Σεντούκι', 718, 329);
     }
 
-    function drawExit() {
-        context.fillStyle = exitUnlocked ? '#416447' : '#584136';
+    function drawFinalRoomDoor() {
+        context.fillStyle = '#584136';
         context.fillRect(430, 92, 100, 50);
-        context.strokeStyle = exitUnlocked ? '#9bd19d' : '#b1956a';
+        context.strokeStyle = '#b1956a';
         context.lineWidth = 3;
         context.strokeRect(430, 92, 100, 50);
 
-        context.fillStyle = exitUnlocked ? '#a8e6a8' : '#e0be62';
+        context.fillStyle = '#e0be62';
         context.beginPath();
         context.arc(514, 118, 4, 0, Math.PI * 2);
         context.fill();
-
-        context.fillStyle = '#ebe6d6';
-        context.font = 'bold 12px sans-serif';
-        context.fillText(exitUnlocked ? 'ΕΞΟΔΟΣ - ΞΕΚΛΕΙΔΩΤΗ' : 'ΕΞΟΔΟΣ - ΚΛΕΙΔΩΜΕΝΗ', 405, 78);
     }
 
     function drawPlayerAvatar(x, y, label, fillColor, strokeColor) {
@@ -224,8 +243,93 @@
     }
 
 
+    function collectDepthItems() {
+        var legacyPainters = {
+            'lab-bench': function () { drawLegacyObject('lab-bench', drawDesk); },
+            'notebook': function () { drawLegacyObject('notebook', drawNotebook); },
+            'chest': function () { drawLegacyObject('chest', drawChest); }
+        };
+        var items = room1 && typeof room1.getDepthItems === 'function'
+            ? room1.getDepthItems(legacyPainters)
+            : [];
+
+
+        if (sessionId) {
+            otherPlayers.forEach(function (player, index) {
+                if (player && player.position
+                    && Number.isFinite(player.position.x)
+                    && Number.isFinite(player.position.y)) {
+                    var position = player.position;
+                    var label = player.username || ('Player ' + (index + 1));
+
+                    items.push({
+                        id: 'remote-player-' + index,
+                        depth: position.y + playerRadius,
+                        draw: function () {
+                            drawPlayerAvatar(
+                                position.x,
+                                position.y,
+                                label,
+                                '#d97757',
+                                '#f6c2a8'
+                            );
+                        }
+                    });
+                }
+            });
+        }
+
+        if (positionInitialized) {
+            var localX = localPlayer.x;
+            var localY = localPlayer.y;
+
+            items.push({
+                id: 'local-player',
+                depth: localY + playerRadius,
+                draw: function () {
+                    drawPlayerAvatar(
+                        localX,
+                        localY,
+                        '\u0395\u03c3\u03cd',
+                        '#2a9d8f',
+                        '#a8e6cf'
+                    );
+                }
+            });
+        }
+
+        return items;
+    }
+
     function render() {
-        drawRoom();
+        if (room1 && window.EscapeHubRoomRenderer) {
+            window.EscapeHubRoomRenderer.renderFrame(context, {
+                drawBackground: drawBackground,
+                drawFloor: drawFloor,
+                drawBack: drawBackObjects,
+                getDepthItems: collectDepthItems,
+                drawForeground: function (ctx) {
+                    room1.drawForegroundLayer(ctx);
+                },
+                drawOverlay: function (ctx) {
+                    room1.drawMarkerLayer(ctx);
+                    room1.drawOverlayLayer(ctx);
+                }
+            });
+            return;
+        }
+
+        // Compatibility fallback if the shared renderer or Room 1 skeleton is unavailable.
+        drawBackground();
+        drawFloor();
+        drawBackObjects();
+        drawLegacyObject('lab-bench', drawDesk);
+        drawLegacyObject('notebook', drawNotebook);
+        drawLegacyObject('chest', drawChest);
+        if (room1) {
+            room1.drawFurnitureLayer(context);
+            room1.drawMarkerLayer(context);
+        }
 
         if (sessionId) {
             otherPlayers.forEach(function (player) {
@@ -245,10 +349,14 @@
             drawPlayerAvatar(
                 localPlayer.x,
                 localPlayer.y,
-                'Εσύ',
+                '\u0395\u03c3\u03cd',
                 '#2a9d8f',
                 '#a8e6cf'
             );
+        }
+
+        if (room1) {
+            room1.drawOverlayLayer(context);
         }
     }
 
@@ -455,11 +563,6 @@
         fetchCommonPuzzleProgress();
         window.setInterval(fetchCommonPuzzleProgress, 3000);
 
-        window.addEventListener('escapehub:exit-state', function (event) {
-            exitUnlocked = event.detail.exitUnlocked === true;
-            render();
-        });
-
         initializeLocalPosition();
     } else {
         // Standalone demo room: allow local movement without a session.
@@ -512,7 +615,7 @@
             pushLocalPosition();
         }
     });
-
+    window.addEventListener('room1ArtAssetsLoaded', render);6
     render();
 
 
