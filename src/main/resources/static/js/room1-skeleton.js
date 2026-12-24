@@ -1,9 +1,8 @@
 /*
  * Room 1 (hub / spawn) - skeleton renderer.
  *
- * Draws simple placeholders (rectangles + labels) on the existing canvas of
- * multiplayer-room.js using the same palette. It contains no puzzle logic, no locks and no
- * room transition.
+ * Draws Room 1 furniture, puzzle markers and shared door lock states on the existing canvas of
+ * multiplayer-room.js using the same palette. Puzzle solving stays in the puzzle submission flow.
  *
  * For the member in charge of layering / sprites:
  *   EscapeHubRoom1.setPainter('chem-shelf', function (ctx, item) {
@@ -38,6 +37,7 @@
     var HINT_STYLE = { fill: '#161d26', stroke: '#57919c', text: '#9fd0d9' };
 
     var painters = {};
+    var unlockedDoors = Object.create(null);
     var debugEnabled = false;
     try {
         debugEnabled = new URLSearchParams(window.location.search).get('room1Debug') === '1';
@@ -153,18 +153,22 @@
         ctx.fill();
     }
 
-    function drawDoorLabel(ctx, door) {
+    function drawDoorLabel(ctx, door, unlocked) {
         ctx.save();
-        ctx.fillStyle = DOOR_STYLE.text;
+        ctx.fillStyle = unlocked ? '#8fe0bc' : DOOR_STYLE.text;
         ctx.font = 'bold 12px sans-serif';
         ctx.textBaseline = 'middle';
-        var y = door.rect.y + door.rect.h + 18;
+        var y = door.rect.y + door.rect.h + 16;
         if (door.side === 'left') {
             ctx.textAlign = 'left';
             ctx.fillText(door.label, 93, y);
+            ctx.font = '10px sans-serif';
+            ctx.fillText(unlocked ? 'ΑΝΟΙΧΤΗ' : 'ΚΛΕΙΔΩΜΕΝΗ', 93, y + 13);
         } else {
             ctx.textAlign = 'right';
             ctx.fillText(door.label, 867, y);
+            ctx.font = '10px sans-serif';
+            ctx.fillText(unlocked ? 'ΑΝΟΙΧΤΗ' : 'ΚΛΕΙΔΩΜΕΝΗ', 867, y + 13);
         }
         ctx.restore();
     }
@@ -176,15 +180,25 @@
             if (door.legacy) {
                 return;
             }
+            var unlocked = unlockedDoors[door.id] === true;
             if (!customPaint(ctx, door)) {
-                ctx.fillStyle = DOOR_STYLE.fill;
+                ctx.fillStyle = unlocked ? '#0d2826' : DOOR_STYLE.fill;
                 ctx.fillRect(door.rect.x, door.rect.y, door.rect.w, door.rect.h);
-                ctx.strokeStyle = DOOR_STYLE.stroke;
+                ctx.strokeStyle = unlocked ? '#75d9ad' : DOOR_STYLE.stroke;
                 ctx.lineWidth = 3;
                 ctx.strokeRect(door.rect.x, door.rect.y, door.rect.w, door.rect.h);
-                drawArrow(ctx, door);
+                if (unlocked) {
+                    ctx.strokeStyle = '#b7f2d5';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(door.rect.x + 5, door.rect.y + door.rect.h - 7);
+                    ctx.lineTo(door.rect.x + door.rect.w - 8, door.rect.y + 8);
+                    ctx.stroke();
+                } else {
+                    drawArrow(ctx, door);
+                }
             }
-            drawDoorLabel(ctx, door);
+            drawDoorLabel(ctx, door, unlocked);
         });
     }
 
@@ -376,6 +390,9 @@
         },
         getObstacles: getObstacles,
         getExitPoints: getExitPoints,
+        setDoorUnlocked: function (id, unlocked) {
+            unlockedDoors[id] = unlocked === true;
+        },
         getDepthItems: getDepthItems,
         drawForegroundLayer: drawForegroundLayer,
         drawLegacyObject: drawLegacyObject,

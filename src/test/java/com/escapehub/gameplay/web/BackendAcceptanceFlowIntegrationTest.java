@@ -128,7 +128,7 @@ class BackendAcceptanceFlowIntegrationTest {
 
         mockMvc.perform(get("/api/v1/game-sessions/" + sessionId + "/puzzle-progress").with(user("flow_alice")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalPuzzles").value(4))
+                .andExpect(jsonPath("$.totalPuzzles").value(9))
                 .andExpect(jsonPath("$.solvedCount").value(2));
 
         mockMvc.perform(get("/game-sessions/" + joinCode + "/game").with(user("flow_alice")))

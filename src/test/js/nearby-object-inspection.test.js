@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -7,10 +7,10 @@ const vm = require('node:vm');
 const componentPath = path.join(__dirname, '../../main/resources/static/js/nearby-object-inspection.js');
 const componentSource = fs.readFileSync(componentPath, 'utf8');
 
-function createHarness(fetchImplementation, initialPosition) {
-    const objectName = { textContent: '' };
-    const objectDescription = { textContent: '' };
+function createHarness(initialPosition) {
     const prompt = { hidden: true, textContent: '', className: '' };
+    const focusCalls = [];
+    const actionCalls = [];
     let keydownHandler, intervalHandler, closeHandler, dialogClickHandler;
     let playerPosition = initialPosition || { x: 293, y: 223 };
     const canvas = { insertAdjacentElement(position, element) {
@@ -28,8 +28,8 @@ function createHarness(fetchImplementation, initialPosition) {
     const elements = {
         'room-canvas': canvas, 'object-inspection-dialog': dialog,
         'close-inspection-dialog': closeButton,
-        'inspection-object-name': objectName,
-        'inspection-object-description': objectDescription
+        'inspection-object-name': { textContent: '' },
+        'inspection-object-description': { textContent: '' }
     };
     const document = {
         getElementById(id) { return elements[id] || null; },
@@ -37,16 +37,19 @@ function createHarness(fetchImplementation, initialPosition) {
     };
     const window = {
         escapeHubGetPlayerPosition() { return playerPosition; },
+        EscapeHubFocusPuzzle(id) { focusCalls.push(id); return true; },
+        EscapeHubSubmitPuzzleAction(id, action) { actionCalls.push([id, action]); return true; },
         addEventListener(name, handler) { assert.equal(name, 'keydown'); keydownHandler = handler; },
         setInterval(handler, delay) { assert.equal(delay, 100); intervalHandler = handler; return 1; }
     };
-    vm.runInNewContext(componentSource, { document, window, fetch: fetchImplementation, encodeURIComponent, Math });
+    vm.runInNewContext(componentSource, { document, window, encodeURIComponent, Math });
     const instance = new window.NearbyObjectInspection();
     return {
-        dialog, instance, objectName, objectDescription, prompt,
-        keydown(code, target) {
+        dialog, instance, prompt, focusCalls, actionCalls,
+        keydown(code, target, shiftKey) {
             let prevented = false;
-            keydownHandler({ code, target: target || null, preventDefault() { prevented = true; } });
+            keydownHandler({ code, target: target || null, shiftKey: shiftKey === true,
+                preventDefault() { prevented = true; } });
             return prevented;
         },
         setPlayerPosition(position) { playerPosition = position; },
@@ -56,59 +59,53 @@ function createHarness(fetchImplementation, initialPosition) {
     };
 }
 
-test('shows the interaction prompt when the player is near the notebook', () => {
-    const h = createHarness(async () => { throw new Error('unexpected fetch'); });
+test('shows the element-puzzle prompt near the notebook', () => {
+    const h = createHarness();
     assert.equal(h.prompt.hidden, false);
-    assert.equal(h.prompt.textContent, 'E — Εξέταση Σημειωματάριο');
+    assert.equal(h.prompt.textContent, 'E — Άνοιγμα παζλ στοιχείων');
+});
+test('shows the historical-image puzzle prompt near the computer', () => {
+    const h = createHarness({ x: 780, y: 520 });
+    assert.equal(h.prompt.textContent, 'E — Άνοιγμα εικόνων Wikimedia · Shift+E — Σταθμός ανατολικό');
 });
 test('hides the prompt when the player moves away', () => {
-    const h = createHarness(async () => { throw new Error('unexpected fetch'); });
+    const h = createHarness();
     h.setPlayerPosition({ x: 480, y: 490 }); h.updatePrompt();
     assert.equal(h.prompt.hidden, true);
 });
-test('pressing E near the notebook fetches and displays the inspection result', async () => {
-    let url;
-    const h = createHarness(async (requestedUrl) => {
-        url = requestedUrl;
-        return { ok: true, json: async () => ({ name: 'Notebook', description: 'A weathered notebook.' }) };
-    });
+test('pressing E near the notebook focuses Puzzle 1', () => {
+    const h = createHarness();
     assert.equal(h.keydown('KeyE'), true);
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(url, '/api/room/objects/' + encodeURIComponent('Παλιό Σημειωματάριο') + '/inspection');
-    assert.equal(h.dialog.open, true);
-    assert.equal(h.objectName.textContent, 'Notebook');
-    assert.equal(h.objectDescription.textContent, 'A weathered notebook.');
-    assert.equal(h.prompt.hidden, true);
-    assert.equal(h.instance.pending, false);
+    assert.deepEqual(h.focusCalls, ['element-sequence']);
 });
-test('pressing E away from the notebook does not send a request', () => {
-    let count = 0;
-    const h = createHarness(async () => { count++; return { ok: true, json: async () => ({}) }; }, { x: 480, y: 490 });
+test('pressing E near the power console focuses Puzzle 4', () => {
+    const h = createHarness({ x: 480, y: 365 });
     h.keydown('KeyE');
-    assert.equal(count, 0); assert.equal(h.dialog.open, false);
+    assert.deepEqual(h.focusCalls, ['switch-sequence']);
 });
-test('pressing E while typing in an input does not inspect the notebook', () => {
-    let count = 0;
-    const h = createHarness(async () => { count++; return { ok: true, json: async () => ({}) }; });
+test('Shift+E at a physical station submits that station in the team puzzle', () => {
+    const h = createHarness({ x: 260, y: 420 });
+    h.keydown('KeyE', null, true);
+    assert.deepEqual(h.actionCalls, [['triad-keys', 'west-station']]);
+});
+test('pressing E away from a puzzle does nothing', () => {
+    const h = createHarness({ x: 480, y: 490 });
+    h.keydown('KeyE');
+    assert.deepEqual(h.focusCalls, []);
+    assert.deepEqual(h.actionCalls, []);
+});
+test('pressing E while typing does not activate a puzzle', () => {
+    const h = createHarness();
     h.keydown('KeyE', { tagName: 'INPUT' });
-    assert.equal(count, 0); assert.equal(h.dialog.open, false);
-});
-test('a rejected inspection displays an error in the modal', async () => {
-    const h = createHarness(async () => ({ ok: false }));
-    h.keydown('KeyE');
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(h.dialog.open, true);
-    assert.equal(h.objectName.textContent, 'Δεν ήταν δυνατή η εξέταση');
-    assert.equal(h.objectDescription.textContent, 'Δεν ήταν δυνατή η εξέταση αυτού του αντικειμένου.');
-    assert.equal(h.instance.pending, false);
+    assert.deepEqual(h.focusCalls, []);
 });
 test('the close button closes the inspection dialog', () => {
-    const h = createHarness(async () => { throw new Error('unexpected fetch'); });
+    const h = createHarness();
     h.dialog.open = true; h.closeButtonClick();
     assert.equal(h.dialog.open, false);
 });
 test('clicking the dialog backdrop closes the inspection dialog', () => {
-    const h = createHarness(async () => { throw new Error('unexpected fetch'); });
+    const h = createHarness();
     h.dialog.open = true; h.dialogClick(h.dialog);
     assert.equal(h.dialog.open, false);
 });

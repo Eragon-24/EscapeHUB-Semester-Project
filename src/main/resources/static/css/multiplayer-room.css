@@ -183,3 +183,36 @@ body {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.historical-image-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 0.75rem;
+    margin: 0.75rem 0;
+}
+
+.historical-image-card {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.65rem;
+    border: 1px solid #536775;
+    border-radius: 0.5rem;
+    background: #17212b;
+}
+
+.historical-image-card img {
+    width: 100%;
+    height: 110px;
+    object-fit: contain;
+    background: #0c1017;
+}
+
+.historical-image-card h3,
+.historical-image-card p {
+    margin: 0;
+}
+
+.historical-image-missing {
+    min-height: 60px;
+    color: #dfe7ea;
+}

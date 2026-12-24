@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.escapehub.gameplay.application.PuzzleActionSubmissionResult.Status;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.gameplay.domain.GameState;
+import com.escapehub.gameplay.domain.ItemType;
 import com.escapehub.gameplay.domain.SharedStateUpdate;
 import com.escapehub.gameplay.infrastructure.InMemoryGameRepository;
 import com.escapehub.gameplay.infrastructure.InMemoryGameSessionRepository;
@@ -145,5 +146,20 @@ class SubmitPuzzleActionServiceTest {
                 PuzzleSubmissionResult.Status.REJECTED,
                 answerService.submit(session.id(), "alice", PUZZLE_ID, "").status());
         assertFalse(sharedState.snapshot(session.id(), "alice").completedPuzzleIds().contains(PUZZLE_ID));
+    }
+
+    @Test
+    void threeDifferentPlayersCompleteTheTriadAndReceiveBothDoorKeys() {
+        new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "bob");
+        new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "charlie");
+
+        assertEquals(Status.ACCEPTED, service.submit(session.id(), "alice", "triad-keys", "west-station").status());
+        assertEquals(Status.ACCEPTED, service.submit(session.id(), "bob", "triad-keys", "center-station").status());
+        assertEquals(Status.COMPLETED, service.submit(session.id(), "charlie", "triad-keys", "east-station").status());
+
+        final GameState state = sharedState.snapshot(session.id(), "alice");
+        assertTrue(state.completedPuzzleIds().contains("triad-keys"));
+        assertTrue(state.collectedItems().contains(ItemType.STORAGE_KEY));
+        assertTrue(state.collectedItems().contains(ItemType.OFFICE_KEY));
     }
 }
