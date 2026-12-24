@@ -77,8 +77,11 @@ escapehub:
             puzzle-ids:
               - chest
               - control-panel
-              - element-record
-              - archive-record
+              - switch-sequence
+              - element-sequence
+              - historical-images
+              - triad-keys
+              - caesar-secret
 
           - id: demo-room-one
             name: Demo Room One

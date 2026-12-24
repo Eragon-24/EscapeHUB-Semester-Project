@@ -14,7 +14,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class SubmitPuzzleActionService {
 
-    private static final Map<String, Set<ItemType>> REWARDS = Map.of("chest", Set.of(ItemType.LAB_KEY));
+    private static final Map<String, Set<ItemType>> REWARDS = Map.of(
+            "chest", Set.of(ItemType.LAB_KEY),
+            "triad-keys", Set.of(ItemType.STORAGE_KEY, ItemType.OFFICE_KEY));
 
     private final GameSessionRepository sessions;
     private final SharedStateService sharedState;

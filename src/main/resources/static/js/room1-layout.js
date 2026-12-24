@@ -77,33 +77,31 @@
         { id: 'power-hazard-frame', kind: 'hazard', x: 400, y: 318, w: 160, h: 96 }
     ];
 
-    // Puzzle slots - placeholders ONLY. Puzzle logic and solving belong to other members.
-    // anchor: where the "?" marker is drawn and where a puzzle can later attach.
+    // Puzzle consoles in Room 1. Controls are rendered in the puzzle card and focused from these anchors.
     var PUZZLE_SLOTS = [
         { id: 'slot-unlock-left', furnitureId: 'wall-terminal', anchor: { x: 112, y: 222 },
-            note: 'Per the team sketch: the Room 1 puzzle that unlocks the left door (Room 2).' },
+            puzzleIds: ['caesar-secret'], note: 'Puzzle 5: Caesar message terminal.' },
+        { id: 'slot-elements', furnitureId: 'notebook', anchor: { x: 326, y: 212 },
+            puzzleIds: ['element-sequence'], note: 'Puzzle 1: scientist notebook.' },
         { id: 'slot-chest', furnitureId: 'chest', anchor: { x: 806, y: 210 },
             note: 'Existing chest puzzle (puzzle id: chest).' },
         { id: 'slot-power', furnitureId: 'power-console', anchor: { x: 530, y: 347 },
-            note: 'Free slot - related to the power of the final room (lightning bolt in the sketch).' },
-        { id: 'slot-lab-table', furnitureId: 'lab-table', anchor: { x: 330, y: 407 },
-            note: 'Free slot - experiment / test tubes.' },
-        { id: 'slot-terminal', furnitureId: 'old-computer', anchor: { x: 840, y: 512 },
-            note: 'Free slot - code / files on the computer.' }
+            puzzleIds: ['switch-sequence', 'triad-keys'],
+            note: 'Puzzle 4 and the middle station of the three-player key puzzle.' },
+        { id: 'slot-images', furnitureId: 'old-computer', anchor: { x: 840, y: 512 },
+            puzzleIds: ['historical-images'], note: 'Puzzle 2: order images from Wikimedia.' },
+        { id: 'slot-triad-west', furnitureId: 'lab-table', anchor: { x: 330, y: 407 },
+            puzzleIds: ['triad-keys'],
+            note: 'West station of the three-player key puzzle.' },
+        { id: 'slot-triad-east', furnitureId: 'old-computer', anchor: { x: 800, y: 520 },
+            puzzleIds: ['triad-keys'],
+            note: 'East station of the three-player key puzzle.' }
     ];
 
-    // Points of interest that can hold hints. The hint text is not defined here; it belongs to
-    // the content/backend side, like the notebook.
-    var HINT_SPOTS = [
-        { id: 'hint-notebook', furnitureId: 'notebook', anchor: { x: 326, y: 212 },
-            note: 'Existing notebook (inspection id: Παλιό Σημειωματάριο).' },
-        { id: 'hint-blackboard', furnitureId: 'blackboard', anchor: { x: 618, y: 558 },
-            note: 'Board with notes / symbols.' },
-        { id: 'hint-poster', furnitureId: 'wall-poster', anchor: { x: 846, y: 265 },
-            note: 'Safety poster with symbols.' }
-    ];
+    // Puzzle clues for 1, 2, 4 and 5 live in the adjacent room and are implemented by its owner.
+    var HINT_SPOTS = [];
 
-    // Doors to other rooms. Visual anchors ONLY - no lock and no transition.
+    // Doors to other rooms. The renderer shows their shared unlocked state; route transitions are separate.
     //   rect         : visual door frame (inside the wall thickness)
     //   triggerZone  : floor zone where a transition would be triggered (owned by the connections member)
     //   entry        : where a player appears in Room 1 when returning from that room
