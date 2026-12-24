@@ -77,6 +77,8 @@ escapehub:
             puzzle-ids:
               - chest
               - control-panel
+              - element-record
+              - archive-record
               - switch-sequence
               - element-sequence
               - historical-images
