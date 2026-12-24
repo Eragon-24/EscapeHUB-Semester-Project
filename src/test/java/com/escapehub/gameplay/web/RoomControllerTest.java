@@ -32,4 +32,58 @@ class RoomControllerTest {
                 .andExpect(model().attribute("objectName", "Παλιό Σημειωματάριο Ερευνών"))
                 .andExpect(model().attributeExists("objectClue"));
     }
+
+    @Test
+    void shouldDisplayFinalRoomWithoutAddingPuzzleObjects() throws Exception {
+        final InternalResourceViewResolver viewResolver = new InternalResourceViewResolver();
+        viewResolver.setPrefix("/templates/");
+        viewResolver.setSuffix(".html");
+
+        final RoomController controller = new RoomController();
+        final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setViewResolvers(viewResolver)
+                .build();
+
+        mockMvc.perform(get("/final-room"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("final-room"))
+                .andExpect(model().attribute("roomName", "Τελικό Δωμάτιο"))
+                .andExpect(model().attributeExists("roomDescription"));
+    }
+
+    @Test
+    void shouldDisplayRightRoom() throws Exception {
+        final InternalResourceViewResolver viewResolver = new InternalResourceViewResolver();
+        viewResolver.setPrefix("/templates/");
+        viewResolver.setSuffix(".html");
+
+        final RoomController controller = new RoomController();
+        final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setViewResolvers(viewResolver)
+                .build();
+
+        mockMvc.perform(get("/right-room"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("right-room"))
+                .andExpect(model().attribute("roomName", "Δεξιός Θάλαμος"))
+                .andExpect(model().attributeExists("roomDescription"));
+    }
+
+    @Test
+    void shouldDisplayLeftRoom() throws Exception {
+        final InternalResourceViewResolver viewResolver = new InternalResourceViewResolver();
+        viewResolver.setPrefix("/templates/");
+        viewResolver.setSuffix(".html");
+
+        final RoomController controller = new RoomController();
+        final MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setViewResolvers(viewResolver)
+                .build();
+
+        mockMvc.perform(get("/left-room"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("left-room"))
+                .andExpect(model().attribute("roomName", "Αριστερός Θάλαμος"))
+                .andExpect(model().attributeExists("roomDescription"));
+    }
 }

@@ -35,4 +35,34 @@ public class RoomController {
         model.addAttribute("objectClue", Room.NOTEBOOK_CLUE);
         return "room";
     }
+
+    @GetMapping("/final-room")
+    public String showFinalRoom(final Model model) {
+        model.addAttribute("roomName", "Τελικό Δωμάτιο");
+        model.addAttribute(
+                "roomDescription",
+                "Ένας ευρύχωρος, τετράγωνος χώρος με έναν διάδρομο εισόδου στο κάτω μέρος."
+        );
+        return "final-room";
+    }
+
+    @GetMapping("/right-room")
+    public String showRightRoom(final Model model) {
+        model.addAttribute("roomName", "Δεξιός Θάλαμος");
+        model.addAttribute(
+                "roomDescription",
+                "Ένας στενός, ορθογώνιος χώρος με διάδρομο στην κορυφή, συνδεδεμένο από αριστερά."
+        );
+        return "right-room";
+    }
+
+    @GetMapping("/left-room")
+    public String showLeftRoom(final Model model) {
+        model.addAttribute("roomName", "Αριστερός Θάλαμος");
+        model.addAttribute(
+                "roomDescription",
+                "Ένας στενός, ορθογώνιος χώρος με διάδρομο χαμηλά, συνδεδεμένο από δεξιά."
+        );
+        return "left-room";
+    }
 }

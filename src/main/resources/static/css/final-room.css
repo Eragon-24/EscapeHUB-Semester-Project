@@ -1,0 +1,18 @@
+.top-down-room-layout {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.top-down-room-board-panel {
+    max-width: 1040px;
+}
+
+#final-room-canvas,
+#right-room-canvas,
+#left-room-canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 auto;
+    border-radius: 10px;
+    background: #0c1017;
+}
