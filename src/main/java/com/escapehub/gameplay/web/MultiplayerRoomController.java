@@ -92,6 +92,7 @@ public class MultiplayerRoomController {
                     isActiveParticipant(normalizedCode, principal.getName());
 
             model.addAttribute("canLeaveSession", activeParticipant);
+            model.addAttribute("canEndSession", activeParticipant);
 
             if (activeParticipant) {
                 gameSessionRepository.findByJoinCode(normalizedCode)
@@ -114,6 +115,9 @@ public class MultiplayerRoomController {
 
         if (!model.containsAttribute("canLeaveSession")) {
             model.addAttribute("canLeaveSession", false);
+        }
+        if (!model.containsAttribute("canEndSession")) {
+            model.addAttribute("canEndSession", false);
         }
 
         return "multiplayer-room";

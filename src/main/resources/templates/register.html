@@ -7,27 +7,36 @@
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-<main class="container">
-    <p><a th:href="@{/}">← Επιστροφή στην Αρχική</a></p>
-    <h1>Δημιουργία λογαριασμού</h1>
-    <form th:action="@{/register}" th:object="${form}" method="post" novalidate>
-        <p>
-            <label for="username">Όνομα χρήστη</label><br>
-            <input id="username" type="text" th:field="*{username}" autocomplete="username">
-            <span class="error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}"></span>
-        </p>
-        <p>
-            <label for="email">Email</label><br>
-            <input id="email" type="email" th:field="*{email}" autocomplete="email">
-            <span class="error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
-        </p>
-        <p>
-            <label for="password">Κωδικός (τουλάχιστον 8 χαρακτήρες)</label><br>
-            <input id="password" type="password" name="password" autocomplete="new-password">
-            <span class="error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
-        </p>
-        <button type="submit">Εγγραφή</button>
-    </form>
+<main class="page-shell">
+    <section class="hero">
+        <p class="eyebrow">EscapeHub · Νέος Συμμετέχων</p>
+        <h1>Δημιουργία λογαριασμού</h1>
+        <p class="subtitle">Φτιάξτε το προφίλ σας για να παίξετε συνεργατικά στο The Abandoned Laboratory.</p>
+
+        <form th:action="@{/register}" th:object="${form}" method="post" class="auth-form" novalidate>
+            <div>
+                <label for="username">Όνομα χρήστη</label>
+                <input id="username" type="text" th:field="*{username}" autocomplete="username">
+                <span class="error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}"></span>
+            </div>
+            <div>
+                <label for="email">Email</label>
+                <input id="email" type="email" th:field="*{email}" autocomplete="email">
+                <span class="error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+            </div>
+            <div>
+                <label for="password">Κωδικός (τουλάχιστον 8 χαρακτήρες)</label>
+                <input id="password" type="password" name="password" autocomplete="new-password">
+                <span class="error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+            </div>
+            <button type="submit">Εγγραφή</button>
+        </form>
+
+        <div class="footer-links">
+            <a class="health-link" th:href="@{/}">← Επιστροφή στην Αρχική</a>
+            <a class="health-link" th:href="@{/login}">Έχετε ήδη λογαριασμό; Σύνδεση</a>
+        </div>
+    </section>
 </main>
 </body>
 </html>
