@@ -71,6 +71,18 @@
                    th:text="${leaveSessionErrorMessage}">
                     Δεν ήταν δυνατή η αποχώρηση από τη συνεδρία.
                 </p>
+                <p class="session-banner session-banner--ok"
+                   th:if="${endSessionMessage != null}"
+                   th:text="${endSessionMessage}"
+                   role="status">
+                    Η συνεδρία τερματίστηκε επιτυχώς.
+                </p>
+                <p class="session-banner session-banner--error"
+                   th:if="${endSessionErrorMessage != null}"
+                   th:text="${endSessionErrorMessage}"
+                   role="alert">
+                    Δεν ήταν δυνατός ο τερματισμός της συνεδρίας.
+                </p>
                 <div class="created-session" th:if="${joinedSessionCode != null}">
                     <p>Συμμετέχεις στη συνεδρία: <code th:text="${joinedSessionCode}">ABC234</code></p>
                     <p>Παίκτες (<span th:text="${#sets.size(sessionPlayers)}">1</span>/6):</p>
@@ -103,6 +115,13 @@
                       th:action="@{/game-sessions/{code}/leave(code=${activeSessionCode})}"
                       method="post">
                     <button type="submit">Αποχώρηση από τη συνεδρία</button>
+                </form>
+                <form th:if="${canEndSession}"
+                      th:action="@{/game-sessions/{code}/end(code=${activeSessionCode})}"
+                      method="post">
+                    <button type="submit" id="end-session-button" class="danger-button">
+                        Τερματισμός συνεδρίας
+                    </button>
                 </form>
                 <p th:unless="${canCreateSession}" class="muted-message">
                     Για συμμετοχή σε συνεδρία απαιτείται σύνδεση χρήστη.
