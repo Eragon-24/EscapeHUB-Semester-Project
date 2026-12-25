@@ -1,4 +1,3 @@
-
 spring:
   application:
     name: escapehub
@@ -95,6 +94,16 @@ escapehub:
               demo-crate: Demo Crate
             puzzle-ids:
               - demo-room-two-lock
+
+          - id: room-2
+            name: Θάλαμος Πειραμάτων (Δωμάτιο 2)
+            description: Εξερευνήστε τον θάλαμο δειγμάτων, συγκεντρώστε στοιχεία για τα άλλα δωμάτια και λύστε τους γρίφους του Δωματίου 2.
+            items:
+              specimen-ledger: Κατάλογος δειγμάτων
+            puzzle-ids:
+              - room2-containment-code
+              - room2-specimen-cipher
+              - room2-microscope-sample
         stages:
           - id: exit
             required-puzzle-ids:
@@ -258,6 +267,18 @@ escapehub:
         title: Seal riddle
         prompt: I close a letter and I break when it is opened. What am I? Answer with one word.
         solution: seal
+      - id: room2-containment-code
+        title: Κονσόλα Περιορισμού (Δωμάτιο 2)
+        prompt: Η κονσόλα περιορισμού δείχνει τρεις δεξαμενές σε πίεση 4 bar, 2 bar και 7 bar. Εισαγάγετε τον 3-ψήφιο κωδικό σταθεροποίησης.
+        solution: "427"
+      - id: room2-specimen-cipher
+        title: Πάγκος Αποκωδικοποίησης (Δωμάτιο 2)
+        prompt: Η ετικέτα δείγματος στον πάγκο γράφει VHUXP με μετατόπιση Καίσαρα +3. Αποκρυπτογραφήστε τη λέξη μετακινώντας κάθε γράμμα 3 θέσεις πίσω (5 λατινικά γράμματα).
+        solution: SERUM
+      - id: room2-microscope-sample
+        title: Σταθμός Μικροσκοπίου (Δωμάτιο 2)
+        prompt: 'Το δείγμα στο μικροσκόπιο αντιστοιχεί στον κωδικό παρτίδας από το δελτίο μεταφοράς των κιβωτίων (Δωμάτιο 2 -> Δωμάτιο 3). Εισαγάγετε τον κωδικό παρτίδας (μορφή SPEC-XXX).'
+        solution: SPEC-204
 
     dynamic:
       - id: element-record
@@ -275,6 +296,8 @@ escapehub:
         visitor-ledger: Visitor ledger
       records-hall:
         wax-stamp: Wax stamp
+      room-2:
+        specimen-ledger: Specimen ledger
 
 info:
   app:
