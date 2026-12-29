@@ -6,6 +6,10 @@ Room 2 (`room-2`) is **Exploration Branch A** of *The Abandoned Laboratory*. It 
 
 Open `/room2-preview.html?session=ABC123` from an authenticated active game session. Move near a blue `i` or yellow `?` marker and press `E` to add its clue to the shared journal or submit the Room 2 puzzle. Use `&room2Debug=1` to show zones, obstacles, door trigger zones, entry points, and anchors.
 
+## Multiplayer status
+
+Player movement in this Room 2 preview is still local to the browser. Other players' positions and movement are not synchronized yet; multiplayer movement wiring remains pending. Entering Room 2 changes the shared game room, and clue recording and puzzle answers use the session-backed APIs.
+
 ## Connection Contract (for Player Models & Connections)
 
 - **Room ID:** `room-2`

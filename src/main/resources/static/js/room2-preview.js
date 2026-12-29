@@ -3,7 +3,8 @@
  * Uses the same local player appearance and WASD / Arrow movement as Room 1 & Room 3.
  * Open /room2-preview.html or /room2-preview.html?room2Debug=1.
  *
- * Local movement preview with authenticated journal and puzzle interactions.
+ * Player movement remains local to this preview; other players are not synchronized here.
+ * Journal and puzzle interactions still use the authenticated shared-session APIs.
  */
 (function () {
     'use strict';

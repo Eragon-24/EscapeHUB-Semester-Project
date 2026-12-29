@@ -126,6 +126,7 @@ class Room2CluesAndPuzzlesIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"room2-session-form\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"room2-nearby-status\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"room2-multiplayer-scope\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("/js/room2-interactions.js")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("/js/room2-preview.js")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"_csrf\"")));
