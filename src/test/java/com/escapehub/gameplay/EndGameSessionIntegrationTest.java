@@ -54,7 +54,7 @@ class EndGameSessionIntegrationTest {
     }
 
     @Test
-    void activeParticipantCanSeeEndButtonAndTerminateSession() throws Exception {
+    void onlyCreatorCanSeeEndButtonAndTerminateSession() throws Exception {
         final GameSession session = createSessionService.createSession("end_alice");
         joinSessionService.joinSession(session.joinCode(), "end_bob");
 
@@ -64,6 +64,22 @@ class EndGameSessionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"end-session-button\"")))
                 .andExpect(content().string(containsString("Τερματισμός συνεδρίας")));
+
+        mockMvc.perform(get("/multiplayer-room")
+                        .param("session", session.joinCode())
+                        .with(user("end_bob")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        containsString("id=\"end-session-button\""))));
+
+        mockMvc.perform(post("/game-sessions/{joinCode}/end", session.joinCode())
+                        .with(user("end_bob"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/multiplayer-room"))
+                .andExpect(flash().attributeExists("endSessionErrorMessage"));
+
+        assertTrue(participantsRepository.findBySessionId(session.id()).orElseThrow().isActive());
 
         mockMvc.perform(post("/game-sessions/{joinCode}/end", session.joinCode())
                         .with(user("end_alice"))

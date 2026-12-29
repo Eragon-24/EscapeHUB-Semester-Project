@@ -28,7 +28,7 @@ public class EndGameSessionService {
     }
 
     /**
-     * Deactivates an active game session when requested by an authorized participant.
+     * Deactivates an active game session when requested by its creator.
      *
      * @param joinCode session join code
      * @param username authenticated requester's username
@@ -54,11 +54,13 @@ public class EndGameSessionService {
         }
 
         final String cleanUsername = username.trim();
-        final boolean isCreator = session.creatorUsername().equalsIgnoreCase(cleanUsername);
         final boolean isParticipant = participants.getPlayers().stream()
                 .anyMatch(player -> player.equalsIgnoreCase(cleanUsername));
-        if (!isCreator && !isParticipant) {
+        if (!isParticipant) {
             throw new SecurityException("Δεν συμμετέχετε σε αυτή τη συνεδρία.");
+        }
+        if (!session.creatorUsername().equalsIgnoreCase(cleanUsername)) {
+            throw new SecurityException("Μόνο ο Host μπορεί να τερματίσει τη συνεδρία.");
         }
 
         participants.deactivate();
