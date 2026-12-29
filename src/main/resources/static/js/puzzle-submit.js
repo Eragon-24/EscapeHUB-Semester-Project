@@ -14,10 +14,22 @@
     var forms = {};
     var loadedPuzzles = {};
     var historicalItems = [
-        {id: 'eniac', title: 'ENIAC', year: 1946, search: 'ENIAC 1946 computer'},
-        {id: 'telescope', title: 'Τηλεσκόπιο Hans Lippershey', year: 1608, search: 'Hans Lippershey telescope'},
-        {id: 'difference-engine', title: 'Difference Engine του Babbage', year: 1822, search: 'Babbage Difference Engine 1822'},
-        {id: 'newcomen-engine', title: 'Ατμομηχανή Newcomen', year: 1712, search: 'Newcomen atmospheric engine 1712'}
+        {
+            id: 'eniac', title: 'ENIAC', year: 1946,
+            commonsFile: 'File:Classic shot of the ENIAC (full resolution).jpg'
+        },
+        {
+            id: 'telescope', title: 'Lipperhey telescope patent', year: 1608,
+            commonsFile: 'File:Lipperhey.jpg'
+        },
+        {
+            id: 'difference-engine', title: 'Babbage Difference Engine', year: 1832,
+            commonsFile: 'File:Babbages difference engine 1832.jpg'
+        },
+        {
+            id: 'newcomen-engine', title: 'Newcomen engine', year: 1712,
+            commonsFile: 'File:NewcomenEngColrTredgold.jpg'
+        }
     ];
 
     window.EscapeHubFocusPuzzle = function (puzzleId) {
@@ -164,7 +176,7 @@
 
     function renderWikidataReferences(form) {
         var resources = [
-            ['Carbon', 'Q623'], ['Hydrogen', 'Q556'],
+            ['Hydrogen', 'Q556'], ['Carbon', 'Q623'],
             ['Nitrogen', 'Q627'], ['Oxygen', 'Q629']
         ];
         var links = document.createElement('ul');
@@ -214,9 +226,11 @@
                 var image = document.createElement('img');
                 var title = document.createElement('h3');
                 var year = document.createElement('p');
+                var attribution = document.createElement('p');
                 var earlier = document.createElement('button');
                 var later = document.createElement('button');
                 card.className = 'historical-image-card';
+                attribution.className = 'historical-image-attribution';
                 image.alt = item.title;
                 image.loading = 'lazy';
                 image.src = '/images/room1-image-placeholder.svg';
@@ -233,11 +247,12 @@
                 card.appendChild(image);
                 card.appendChild(title);
                 card.appendChild(year);
+                card.appendChild(attribution);
                 card.appendChild(earlier);
                 card.appendChild(later);
                 cardList.appendChild(card);
                 controls.push(earlier, later);
-                loadWikimediaImage(item, image);
+                loadWikimediaImage(item, image, attribution);
             });
         }
 
@@ -260,11 +275,16 @@
         drawCards();
     }
 
-    function loadWikimediaImage(item, image) {
+    function loadWikimediaImage(item, image, attribution) {
         var endpoint = 'https://commons.wikimedia.org/w/api.php?action=query'
-            + '&generator=search&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url'
-            + '&iiurlwidth=320&format=json&origin=*&gsrsearch='
-            + encodeURIComponent(item.search);
+            + '&titles=' + encodeURIComponent(item.commonsFile)
+            + '&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&format=json&origin=*';
+        var sourceLink = document.createElement('a');
+        sourceLink.href = 'https://commons.wikimedia.org/wiki/'
+            + encodeURIComponent(item.commonsFile.replace(/ /g, '_'));
+        sourceLink.target = '_blank';
+        sourceLink.rel = 'noopener noreferrer';
+        sourceLink.textContent = 'Commons file';
         fetch(endpoint, {headers: {'Accept': 'application/json'}})
             .then(function (response) {
                 if (!response.ok) throw new Error('Wikimedia unavailable');
@@ -276,13 +296,44 @@
                 var imageInfo = page && page.imageinfo && page.imageinfo[0];
                 var source = imageInfo && (imageInfo.thumburl || imageInfo.url);
                 if (!source) throw new Error('Image not found');
+                var metadata = imageInfo.extmetadata || {};
+                var author = plainMetadata(metadata.Artist) || plainMetadata(metadata.Credit);
+                var license = plainMetadata(metadata.LicenseShortName);
+                attribution.textContent = author ? 'Image: ' + author + ' · License: ' : 'License: ';
+                if (license) {
+                    var licenseLink = document.createElement('a');
+                    var licenseUrl = plainMetadata(metadata.LicenseUrl);
+                    licenseLink.href = sourceLink.href;
+                    if (licenseUrl.indexOf('https://') === 0) {
+                        licenseLink.href = licenseUrl;
+                    } else if (licenseUrl.indexOf('http://') === 0) {
+                        licenseLink.href = 'https://' + licenseUrl.slice(7);
+                    }
+                    licenseLink.target = '_blank';
+                    licenseLink.rel = 'noopener noreferrer';
+                    licenseLink.textContent = license;
+                    attribution.appendChild(licenseLink);
+                    attribution.appendChild(document.createElement('span')).textContent = ' · ';
+                } else {
+                    attribution.appendChild(document.createTextNode('details on '));
+                }
+                attribution.appendChild(sourceLink);
                 image.src = source;
             })
             .catch(function () {
                 image.alt = item.title + ' — η εικόνα Wikimedia δεν φορτώθηκε';
                 image.removeAttribute('src');
                 image.classList.add('historical-image-missing');
+                attribution.textContent = 'Attribution and license: ';
+                attribution.appendChild(sourceLink);
             });
+    }
+
+    function plainMetadata(metadata) {
+        return metadata && metadata.value
+            ? metadata.value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ')
+                .replace(/&amp;/gi, '&').replace(/\s+/g, ' ').trim()
+            : '';
     }
 
     fetch(base(), {headers: {'Accept': 'application/json'}})

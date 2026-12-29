@@ -62,7 +62,7 @@ public class SubmitPuzzleActionService {
             message = "Puzzle is already solved.";
         } else if (!progress.actionAccepted()) {
             status = PuzzleActionSubmissionResult.Status.REJECTED;
-            message = "That action is not next in the required sequence.";
+            message = "That action is out of sequence or was already completed by this player.";
         } else if (progress.completed()) {
             status = PuzzleActionSubmissionResult.Status.COMPLETED;
             message = "The sequence is correct. Puzzle solved.";

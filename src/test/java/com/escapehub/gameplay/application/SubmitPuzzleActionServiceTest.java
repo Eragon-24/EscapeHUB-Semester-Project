@@ -135,8 +135,10 @@ class SubmitPuzzleActionServiceTest {
         assertEquals(
                 List.of(
                         "progress.puzzleActions." + PUZZLE_ID,
+                        "progress.puzzleActions." + PUZZLE_ID + ".actionPlayers.0",
                         "progress.puzzleActions." + PUZZLE_ID + ".contributors",
-                        "progress.puzzleActions." + PUZZLE_ID),
+                        "progress.puzzleActions." + PUZZLE_ID,
+                        "progress.puzzleActions." + PUZZLE_ID + ".actionPlayers.1"),
                 updates.stream().map(SharedStateUpdate::key).toList());
     }
 
@@ -154,12 +156,31 @@ class SubmitPuzzleActionServiceTest {
         new JoinGameSessionService(sessions, participants).joinSession(session.joinCode(), "charlie");
 
         assertEquals(Status.ACCEPTED, service.submit(session.id(), "alice", "triad-keys", "west-station").status());
-        assertEquals(Status.ACCEPTED, service.submit(session.id(), "bob", "triad-keys", "center-station").status());
-        assertEquals(Status.COMPLETED, service.submit(session.id(), "charlie", "triad-keys", "east-station").status());
+        assertEquals(Status.REJECTED,
+                service.submit(session.id(), "alice", "triad-keys", "center-station").status());
+        assertEquals(Status.REJECTED,
+                service.submit(session.id(), "bob", "triad-keys", "east-station").status());
+        assertEquals(Status.ACCEPTED,
+                service.submit(session.id(), "bob", "triad-keys", "center-station").status());
+        assertEquals(Status.REJECTED,
+                service.submit(session.id(), "bob", "triad-keys", "east-station").status());
+        final GameState incompleteState = sharedState.snapshot(session.id(), "alice");
+        assertFalse(incompleteState.collectedItems().contains(ItemType.STORAGE_KEY));
+        assertFalse(incompleteState.collectedItems().contains(ItemType.OFFICE_KEY));
+        assertEquals(Status.COMPLETED,
+                service.submit(session.id(), "charlie", "triad-keys", "east-station").status());
+        assertEquals(Status.ALREADY_SOLVED,
+                service.submit(session.id(), "alice", "triad-keys", "east-station").status());
 
         final GameState state = sharedState.snapshot(session.id(), "alice");
         assertTrue(state.completedPuzzleIds().contains("triad-keys"));
         assertTrue(state.collectedItems().contains(ItemType.STORAGE_KEY));
         assertTrue(state.collectedItems().contains(ItemType.OFFICE_KEY));
+        assertEquals("alice",
+                state.attributes().get("progress.puzzleActions.triad-keys.actionPlayers.0"));
+        assertEquals("bob",
+                state.attributes().get("progress.puzzleActions.triad-keys.actionPlayers.1"));
+        assertEquals("charlie",
+                state.attributes().get("progress.puzzleActions.triad-keys.actionPlayers.2"));
     }
 }

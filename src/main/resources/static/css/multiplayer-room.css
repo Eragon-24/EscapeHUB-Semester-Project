@@ -212,6 +212,12 @@ body {
     margin: 0;
 }
 
+.historical-image-attribution {
+    color: #b9c6d0;
+    font-size: 0.72rem;
+    overflow-wrap: anywhere;
+}
+
 .historical-image-missing {
     min-height: 60px;
     color: #dfe7ea;
