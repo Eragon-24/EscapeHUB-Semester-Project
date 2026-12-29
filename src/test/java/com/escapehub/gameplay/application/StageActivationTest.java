@@ -167,7 +167,10 @@ class StageActivationTest {
 
         assertEquals(Set.of("lab-power"), state().activeStageIds());
         assertFalse(state().exitUnlocked());
-        assertEquals(List.of("progress.puzzleActions.control-panel", "progress.puzzles.control-panel",
+        assertEquals(List.of(
+                "progress.puzzleActions.control-panel",
+                "progress.puzzleActions.control-panel.actionPlayers.2",
+                "progress.puzzles.control-panel",
                 "progress.stages.lab-power"), keys);
     }
 

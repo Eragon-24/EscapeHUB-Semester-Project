@@ -105,9 +105,12 @@ class MissionStateTransitionsScenarioTest {
                 "progress.puzzles.chest", "progress.items.LAB_KEY",
                 "progress.routes.archive-drawer", "progress.routes.chemistry-formula",
                 "progress.routes.power-security-log", "progress.objective.final",
-                "progress.puzzleActions.control-panel", "progress.puzzleActions.control-panel.contributors",
-                "progress.puzzleActions.control-panel", "progress.puzzleActions.control-panel.contributors",
-                "progress.puzzleActions.control-panel", "progress.puzzles.control-panel",
+                "progress.puzzleActions.control-panel", "progress.puzzleActions.control-panel.actionPlayers.0",
+                "progress.puzzleActions.control-panel.contributors",
+                "progress.puzzleActions.control-panel", "progress.puzzleActions.control-panel.actionPlayers.1",
+                "progress.puzzleActions.control-panel.contributors",
+                "progress.puzzleActions.control-panel", "progress.puzzleActions.control-panel.actionPlayers.2",
+                "progress.puzzles.control-panel",
                 "progress.stages.exit", "game.exitUnlocked", "progress.stages.lab-power",
                 "game.status"), published);
     }

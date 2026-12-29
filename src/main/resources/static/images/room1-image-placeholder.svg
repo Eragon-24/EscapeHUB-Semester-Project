@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">
+  <rect width="320" height="180" fill="#17212b" />
+  <path d="M40 135h240M58 120l42-46 36 34 31-23 95 70" fill="none" stroke="#7b8f98" stroke-width="8" />
+  <circle cx="225" cy="54" r="18" fill="#e2ba5d" />
+  <text x="160" y="166" fill="#dfe7ea" font-family="sans-serif" font-size="13" text-anchor="middle">Wikimedia image loading</text>
+</svg>

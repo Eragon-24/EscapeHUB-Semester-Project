@@ -419,7 +419,7 @@ public class GameStateService {
         }
     }
 
-    /** Records sequence actions and requires the configured number of distinct contributors. */
+    /** Records sequence actors and can require a different player for each action. */
     public synchronized PuzzleActionProgress performPuzzleAction(
             final String joinCode,
             final String username,
@@ -440,19 +440,22 @@ public class GameStateService {
 
         final String progressKey = "progress.puzzleActions." + puzzleId;
         final String contributorsKey = progressKey + ".contributors";
+        final String actionPlayersKey = progressKey + ".actionPlayers.";
         final String normalizedUsername = username.trim().toLowerCase(Locale.ROOT);
         final Game game = requireGame(joinCode, username);
 
         synchronized (game) {
             requireInProgress(game);
             final int total = requiredActions.size();
+            // If every action needs a distinct player, no player may cover two stations.
+            final boolean requiresDifferentPlayerPerAction = requiredDistinctPlayers == total;
+            final GameState currentState = game.snapshot();
 
-            if (game.snapshot().completedPuzzleIds().contains(puzzleId)) {
+            if (currentState.completedPuzzleIds().contains(puzzleId)) {
                 return new PuzzleActionProgress(total, total, false, true, true, false);
             }
 
-            final String storedProgress =
-                    game.snapshot().attributes().getOrDefault(progressKey, "0");
+            final String storedProgress = currentState.attributes().getOrDefault(progressKey, "0");
             final int completedActions;
 
             try {
@@ -467,6 +470,10 @@ public class GameStateService {
             }
 
             final boolean sequenceAlreadyComplete = completedActions == total;
+            if (sequenceAlreadyComplete && requiresDifferentPlayerPerAction) {
+                return new PuzzleActionProgress(total, total, false, false, false, false);
+            }
+
             final String expectedAction = requiredActions.get(
                     sequenceAlreadyComplete ? total - 1 : completedActions);
 
@@ -475,9 +482,21 @@ public class GameStateService {
                         completedActions, total, false, false, false, false);
             }
 
+            if (requiresDifferentPlayerPerAction) {
+                for (int index = 0; index < completedActions; index++) {
+                    final String previousPlayer = currentState.attributes()
+                            .get(actionPlayersKey + index);
+                    if (previousPlayer == null || previousPlayer.isBlank()
+                            || previousPlayer.trim().equalsIgnoreCase(normalizedUsername)) {
+                        return new PuzzleActionProgress(
+                                completedActions, total, false, false, false, false);
+                    }
+                }
+            }
+
             final Set<String> contributors = new LinkedHashSet<>();
             final String storedContributors =
-                    game.snapshot().attributes().getOrDefault(contributorsKey, "");
+                    currentState.attributes().getOrDefault(contributorsKey, "");
 
             if (!storedContributors.isBlank()) {
                 for (final String contributor : storedContributors.split(",")) {
@@ -489,27 +508,27 @@ public class GameStateService {
 
             final boolean newContributor = contributors.add(normalizedUsername);
             final int nextAction = sequenceAlreadyComplete ? total : completedActions + 1;
+            final List<PendingUpdate> actionUpdates = new ArrayList<>();
 
             if (!sequenceAlreadyComplete) {
                 game.putAttribute(progressKey, Integer.toString(nextAction));
+                actionUpdates.add(new PendingUpdate(
+                        game.snapshot(), progressKey, Integer.toString(nextAction)));
+                game.putAttribute(actionPlayersKey + completedActions, normalizedUsername);
+                actionUpdates.add(new PendingUpdate(
+                        game.snapshot(), actionPlayersKey + completedActions, normalizedUsername));
             }
 
             if (newContributor) {
                 game.putAttribute(contributorsKey, String.join(",", contributors));
+                actionUpdates.add(new PendingUpdate(
+                        game.snapshot(), contributorsKey, String.join(",", contributors)));
             }
 
             if (!sequenceAlreadyComplete || newContributor) {
                 gameRepository.save(game);
-                final GameState actionState = game.snapshot();
-
-                if (!sequenceAlreadyComplete) {
-                    publishUpdate(actionState, username, progressKey, Integer.toString(nextAction));
-                }
-
-                if (newContributor) {
-                    publishUpdate(
-                            actionState, username, contributorsKey, String.join(",", contributors));
-                }
+                actionUpdates.forEach(update -> publishUpdate(
+                        update.state(), username, update.key(), update.value()));
             }
 
             if (nextAction == total && contributors.size() >= requiredDistinctPlayers) {

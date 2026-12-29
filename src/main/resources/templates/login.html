@@ -9,9 +9,17 @@
 <body>
 <main class="page-shell">
     <section class="hero">
+        <p class="eyebrow">EscapeHub · Πρόσβαση Ερευνητή</p>
         <h1>Σύνδεση</h1>
-        <p class="note" th:if="${param.error}" role="alert">Μη έγκυρο όνομα χρήστη ή κωδικός.</p>
-        <p class="note" th:if="${param.logout}" role="status">Αποσυνδέθηκες επιτυχώς.</p>
+        <p class="subtitle">Εισέλθετε με τον λογαριασμό σας για να δημιουργήσετε ή να μπείτε σε συνεδρία.</p>
+
+        <p class="alert-banner alert-banner--error" th:if="${param.error}" role="alert">
+            Μη έγκυρο όνομα χρήστη ή κωδικός.
+        </p>
+        <p class="alert-banner alert-banner--ok" th:if="${param.logout}" role="status">
+            Αποσυνδεθήκατε επιτυχώς.
+        </p>
+
         <form th:action="@{/login}" method="post" class="login-form">
             <label for="username">Όνομα χρήστη</label>
             <input type="text" id="username" name="username" required autofocus>
@@ -19,7 +27,11 @@
             <input type="password" id="password" name="password" required>
             <button type="submit">Σύνδεση</button>
         </form>
-        <a class="health-link" th:href="@{/}">← Αρχική</a>
+
+        <div class="footer-links">
+            <a class="health-link" th:href="@{/}">← Αρχική</a>
+            <a class="health-link" th:href="@{/register}">Δημιουργία λογαριασμού</a>
+        </div>
     </section>
 </main>
 </body>
