@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="el" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:if="${_csrf != null}" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <title>Room 2 - Θάλαμος Πειραμάτων</title>
+    <link rel="stylesheet" href="/css/multiplayer-room.css">
+</head>
+<body class="multiplayer-room-page">
+<main class="multiplayer-shell">
+    <header class="room-header">
+        <p class="eyebrow">EscapeHub · Room 2 · Exploration Branch A</p>
+        <h1>Θάλαμος Πειραμάτων</h1>
+        <p class="room-description">
+            Προεπισκόπηση της διάταξης του Room 2 (Exploration Branch A). Χρησιμοποίησε
+            <strong>WASD</strong> ή τα <strong>βελάκια</strong> για τοπική κίνηση.
+            Προσθέστε <code>?room2Debug=1</code> στη διεύθυνση για ζώνες, collisions,
+            σημεία εισόδου και anchors.
+        </p>
+    </header>
+    <div class="room-board-panel">
+        <canvas id="room2-canvas" width="960" height="640" style="display:block;width:100%;height:auto"
+                aria-label="Απεικόνιση του Room 2"></canvas>
+        <p class="board-caption">
+            Κίτρινο <strong>?</strong> = υποψήφια θέση γρίφου Room 2 · μπλε <strong>i</strong> =
+            σημείο hint (4 στοιχεία για Room 1 + 1 σύνδεση με Room 3). Πλησίασε ένα σημείο και πάτησε <strong>E</strong>.
+        </p>
+    </div>
+    <p id="room2-nearby-status" class="muted-message" role="status" aria-live="polite">
+        Move close to a blue i or yellow ? marker, then press E to interact.
+    </p>
+    <section class="room-card" id="room2-session-card">
+        <h2>Connect to a game session</h2>
+        <form id="room2-session-form">
+            <label for="room2-session-code">Six-character session code</label>
+            <input id="room2-session-code" name="session" type="text" maxlength="6"
+                   pattern="[A-Za-z0-9]{6}" autocomplete="off" required>
+            <button type="submit" id="room2-connect-button">Connect</button>
+        </form>
+        <p id="room2-session-status" class="muted-message" role="status" aria-live="polite">
+            Connect to an active session to record clues and submit Room 2 puzzle answers.
+        </p>
+    </section>
+    <section class="room-card" id="room2-interaction-card" hidden>
+        <h2 id="room2-interaction-title">Room interaction</h2>
+        <p id="room2-interaction-prompt"></p>
+        <div id="room2-interaction-form"></div>
+        <p id="room2-interaction-feedback" class="muted-message" role="status" aria-live="polite"></p>
+        <a id="room2-journal-link" hidden>Open shared journal</a>
+    </section>
+</main>
+<script src="/js/room2-layout.js"></script>
+<script src="/js/room2-skeleton.js"></script>
+<script src="/js/room2-interactions.js"></script>
+<script src="/js/room2-preview.js"></script>
+</body>
+</html>

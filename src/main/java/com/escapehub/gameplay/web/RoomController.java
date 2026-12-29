@@ -36,6 +36,12 @@ public class RoomController {
         return "room";
     }
 
+    /** Displays the connected Room 2 interaction preview. */
+    @GetMapping("/room2-preview.html")
+    public String showRoom2Preview() {
+        return "room2-preview";
+    }
+
     @GetMapping("/final-room")
     public String showFinalRoom(final Model model) {
         model.addAttribute("roomName", "Τελικό Δωμάτιο");

@@ -8,10 +8,12 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.escapehub.gameplay.application.CreateGameSessionService;
+import com.escapehub.gameplay.application.GameStateService;
 import com.escapehub.gameplay.application.JoinGameSessionService;
 import com.escapehub.gameplay.domain.GameSession;
 import com.escapehub.mission.application.MissionCatalog;
@@ -42,6 +44,9 @@ class Room2CluesAndPuzzlesIntegrationTest {
 
     @Autowired
     private CreateGameSessionService createSessionService;
+
+    @Autowired
+    private GameStateService gameStateService;
 
     @Autowired
     private JoinGameSessionService joinSessionService;
@@ -113,6 +118,37 @@ class Room2CluesAndPuzzlesIntegrationTest {
                         .with(user("room2_bob")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].evidenceId").value("ROOM2_ROOM3_ARCHIVE_LINK"));
+    }
+
+    @Test
+    void room2PreviewLoadsInteractionUiAndCsrfAwareBindings() throws Exception {
+        mockMvc.perform(get("/room2-preview.html").with(user("room2_alice")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"room2-session-form\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("id=\"room2-nearby-status\"")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/js/room2-interactions.js")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/js/room2-preview.js")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"_csrf\"")));
+    }
+
+    @Test
+    void enteringRoom2ActivatesItsPuzzlePromptsForTheSession() throws Exception {
+        final GameSession session = createSessionService.createSession("room2_entering_player");
+        gameStateService.enterGame(session.joinCode(), "room2_entering_player");
+
+        mockMvc.perform(post("/game-sessions/{joinCode}/game/room", session.joinCode())
+                        .with(user("room2_entering_player"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":\"room-2\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentRoomId").value("room-2"));
+
+        mockMvc.perform(get("/game-sessions/{sessionId}/puzzles", session.id())
+                        .with(user("room2_entering_player")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.id == 'room2-containment-code')]").exists());
     }
 
     @Test

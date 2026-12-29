@@ -100,3 +100,24 @@ test('submitRoom2Puzzle posts answer to the backend puzzle endpoint', async () =
     assert.equal(capturedOptions.body, 'answer=SERUM');
     assert.equal(result.status, 'ACCEPTED');
 });
+
+test('enterRoom2 moves the active game session into Room 2 with CSRF protection', async () => {
+    let capturedUrl = null;
+    let capturedOptions = null;
+    const api = loadInteractions((url, options) => {
+        capturedUrl = url;
+        capturedOptions = options;
+        return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ sessionId: 'session-42', currentRoomId: 'room-2' })
+        });
+    });
+
+    const result = await api.enterRoom2('ABC123');
+
+    assert.equal(capturedUrl, '/game-sessions/ABC123/game/room');
+    assert.equal(capturedOptions.method, 'POST');
+    assert.equal(capturedOptions.headers['X-CSRF-TOKEN'], 'test-csrf-token');
+    assert.deepEqual(JSON.parse(capturedOptions.body), { roomId: 'room-2' });
+    assert.equal(result.currentRoomId, 'room-2');
+});

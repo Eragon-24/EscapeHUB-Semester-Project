@@ -95,6 +95,26 @@
         return PUZZLE_SLOTS[slotId] || null;
     }
 
+    function enterRoom2(joinCode) {
+        if (!joinCode) {
+            return Promise.reject(new Error('A session code is required.'));
+        }
+        var url = '/game-sessions/' + encodeURIComponent(joinCode) + '/game/room';
+        return root.fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: getCsrfHeaders('application/json'),
+            body: JSON.stringify({ roomId: 'room-2' })
+        }).then(function (response) {
+            return response.json().then(function (body) {
+                if (!response.ok) {
+                    throw new Error(body.error || 'Could not enter Room 2.');
+                }
+                return body;
+            });
+        });
+    }
+
     function recordClueToJournal(joinCode, hintId) {
         var clue = getClueForHint(hintId);
         if (!joinCode || !clue) {
@@ -148,6 +168,7 @@
         puzzleSlots: PUZZLE_SLOTS,
         getClueForHint: getClueForHint,
         getPuzzleForSlot: getPuzzleForSlot,
+        enterRoom2: enterRoom2,
         recordClueToJournal: recordClueToJournal,
         submitRoom2Puzzle: submitRoom2Puzzle
     };
