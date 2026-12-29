@@ -112,6 +112,12 @@
     // --- layer: floorDecor ---------------------------------------------------------------
 
     function drawFloorLayer(ctx) {
+
+        var environmentArt = window.EscapeHubRoom3EnvironmentArt;
+        if (environmentArt && typeof environmentArt.drawFloor === 'function') {
+            environmentArt.drawFloor(ctx);
+        }
+
         layout.floorDecor.forEach(function (item) {
             if (customPaint(ctx, item)) {
                 return;
@@ -280,12 +286,33 @@
 
     // Room 3 has no collision rules yet: every item is visual-only (see room3-layout.js).
     function getObstacles() {
-        return [];
+        return layout.furniture
+            .filter(function (item) {
+                return item.collidable === true;
+            })
+            .map(function (item) {
+                var rect = item.collisionRect || item;
+
+                return {
+                    id: item.id,
+                    minX: rect.x,
+                    minY: rect.y,
+                    maxX: rect.x + rect.w,
+                    maxY: rect.y + rect.h
+                };
+            });
     }
 
     // --- base room + full render (used by room3-preview.html) ---------------------------
 
     function drawBaseLayer(ctx) {
+
+        var environmentArt = window.EscapeHubRoom3EnvironmentArt;
+        if (environmentArt && typeof environmentArt.drawBackground === 'function') {
+            environmentArt.drawBackground(ctx);
+            return;
+        }
+
         ctx.fillStyle = '#0c1017';
         ctx.fillRect(0, 0, 960, 640);
 
@@ -340,14 +367,24 @@
         ctx.restore();
     }
 
-    function render(ctx) {
+    function render(ctx, options) {
+        options = options || {};
+
         drawBaseLayer(ctx);
         drawFloorLayer(ctx);
         drawTitle(ctx);
         drawFurnitureLayer(ctx);
         drawDoorLayer(ctx);
         drawMarkerLayer(ctx);
-        drawSpawn(ctx);
+
+        if (typeof options.drawActors === 'function') {
+            options.drawActors(ctx);
+        }
+
+        if (options.showSpawn !== false) {
+            drawSpawn(ctx);
+        }
+
         drawOverlayLayer(ctx);
     }
 

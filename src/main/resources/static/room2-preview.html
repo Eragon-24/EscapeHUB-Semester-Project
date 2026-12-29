@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Room 2 - Θάλαμος Πειραμάτων (UI skeleton preview)</title>
+    <link rel="stylesheet" href="/css/multiplayer-room.css">
+</head>
+<body class="multiplayer-room-page">
+<main class="multiplayer-shell">
+    <header class="room-header">
+        <p class="eyebrow">EscapeHub · Room 2 · UI skeleton</p>
+        <h1>Θάλαμος Πειραμάτων</h1>
+        <p class="room-description">
+            Προεπισκόπηση της διάταξης του Room 2 (Exploration Branch A). Χρησιμοποίησε
+            <strong>WASD</strong> ή τα <strong>βελάκια</strong> για τοπική κίνηση.
+            Προσθέστε <code>?room2Debug=1</code> στη διεύθυνση για ζώνες, collisions,
+            σημεία εισόδου και anchors.
+        </p>
+    </header>
+    <div class="room-board-panel">
+        <canvas id="room2-canvas" width="960" height="640" style="display:block;width:100%;height:auto"
+                aria-label="Απεικόνιση του Room 2"></canvas>
+        <p class="board-caption">
+            Κίτρινο <strong>?</strong> = υποψήφια θέση γρίφου Room 2 · μπλε <strong>i</strong> =
+            σημείο hint (4 στοιχεία για Room 1 + 1 σύνδεση με Room 3) · δεξιά πόρτα = επιστροφή στο Δωμάτιο 1.
+        </p>
+    </div>
+</main>
+<script src="/js/room2-layout.js"></script>
+<script src="/js/room2-skeleton.js"></script>
+<script src="/js/room2-preview.js"></script>
+</body>
+</html>
