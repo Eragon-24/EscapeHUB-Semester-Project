@@ -40,30 +40,59 @@
 
     // style => placeholder colours (see STYLES in room3-skeleton.js).
     var FURNITURE = [
-        { id: 'server-rack-1', label: 'Rack Α', collidable: false,
+        { id: 'server-rack-1', label: 'Rack Α', collidable: true,
+            collisionRect: { x: 100, y: 145, w: 70, h: 82 },
             x: 100, y: 140, w: 70, h: 90, style: 'console' },
-        { id: 'server-rack-2', label: 'Rack Β', collidable: false,
-            x: 180, y: 140, w: 70, h: 90, style: 'console' },
-        { id: 'filing-cabinets', label: 'Αρχειοθήκες', collidable: false,
-            x: 100, y: 255, w: 80, h: 90, style: 'metal' },
-        { id: 'archive-shelves', label: 'Ράφια αρχείου', collidable: false,
-            x: 330, y: 98, w: 230, h: 44, style: 'wood' },
-        { id: 'analysis-table', label: 'Τραπέζι ανάλυσης', collidable: false,
-            x: 400, y: 270, w: 180, h: 90, style: 'metal' },
-        { id: 'data-safe', label: 'Θησαυροφυλάκιο', collidable: false,
-            x: 775, y: 100, w: 100, h: 85, style: 'metal' },
-        { id: 'terminal-desk', label: 'Γραφείο τερματικού', collidable: false,
-            x: 740, y: 330, w: 120, h: 60, style: 'console' },
-        { id: 'generator', label: 'Γεννήτρια', collidable: false,
-            x: 745, y: 470, w: 115, h: 80, style: 'crate' },
-        { id: 'reading-desk', label: 'Γραφείο ανάγνωσης', collidable: false,
-            x: 210, y: 480, w: 150, h: 60, style: 'wood' },
 
-        // --- wall-mounted / non-blocking ---
-        { id: 'wall-map', label: 'Χάρτης τοίχου', collidable: false, layer: 'wall',
-            x: 600, y: 98, w: 150, h: 20, style: 'board' },
-        { id: 'projector-screen', label: 'Οθόνη προβολής', collidable: false, layer: 'wall',
-            x: 400, y: 548, w: 280, h: 20, style: 'board' }
+        { id: 'server-rack-2', label: 'Rack Β', collidable: true,
+            collisionRect: { x: 180, y: 145, w: 70, h: 82 },
+            x: 180, y: 140, w: 70, h: 90, style: 'console' },
+
+        { id: 'filing-cabinets', label: 'Αρχειοθήκες', collidable: true,
+            collisionRect: { x: 100, y: 260, w: 80, h: 85 },
+            x: 100, y: 255, w: 80, h: 90, style: 'metal' },
+
+        { id: 'archive-shelves', label: 'Ράφια αρχείου', collidable: true,
+            collisionRect: { x: 330, y: 100, w: 230, h: 80 },
+            x: 330, y: 98, w: 230, h: 44, style: 'wood' },
+
+        { id: 'analysis-table', label: 'Τραπέζι ανάλυσης', collidable: true,
+            collisionRect: { x: 400, y: 270, w: 180, h: 90 },
+            x: 400, y: 270, w: 180, h: 90, style: 'metal' },
+
+        { id: 'data-safe', label: 'Θησαυροφυλάκιο', collidable: true,
+            collisionRect: { x: 775, y: 105, w: 100, h: 80 },
+            x: 775, y: 100, w: 100, h: 85, style: 'metal' },
+
+        { id: 'terminal-desk', label: 'Γραφείο τερματικού', collidable: true,
+            collisionRect: { x: 740, y: 350, w: 120, h: 70 },
+            x: 740, y: 330, w: 120, h: 60, style: 'console' },
+
+        { id: 'generator', label: 'Γεννήτρια', collidable: true,
+            collisionRect: { x: 745, y: 480, w: 115, h: 70 },
+            x: 745, y: 470, w: 115, h: 80, style: 'crate' },
+
+        { id: 'reading-desk', label: 'Γραφείο ανάγνωσης', collidable: true,
+            collisionRect: { x: 210, y: 490, w: 150, h: 70 },
+            x: 210, y: 480, w: 150, h: 60, style: 'wood' },
+        {
+            id: 'wall-map',
+            label: 'Χάρτης τοίχου',
+            collidable: true,
+            layer: 'wall',
+            collisionRect: { x: 600, y: 95, w: 150, h: 81 },
+            x: 600, y: 98, w: 150, h: 20,
+            style: 'board'
+        },
+        {
+            id: 'projector-screen',
+            label: 'Οθόνη προβολής',
+            collidable: true,
+            layer: 'wall',
+            collisionRect: { x: 400, y: 548, w: 280, h: 22 },
+            x: 400, y: 548, w: 280, h: 20,
+            style: 'board'
+        }
     ];
 
     // Floor decoration (no collisions).
