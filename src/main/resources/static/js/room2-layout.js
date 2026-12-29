@@ -136,7 +136,7 @@
         { id: 'workbench-hazard-frame', kind: 'hazard', x: 355, y: 260, w: 220, h: 115 }
     ];
 
-    // Candidate puzzle slots for Room 2 (implementation belongs to the Room 2 puzzles PR).
+    // Puzzle interaction slots are bound in room2-interactions.js.
     var PUZZLE_SLOTS = [
         {
             id: 'slot-containment',

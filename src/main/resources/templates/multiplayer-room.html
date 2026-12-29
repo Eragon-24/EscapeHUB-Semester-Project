@@ -98,6 +98,9 @@
                 <p th:if="${activeSessionCode != null}">
                     <a th:href="@{/game-sessions/{code}/journal/view(code=${activeSessionCode})}">Άνοιγμα κοινού ημερολογίου →</a>
                 </p>
+                <p th:if="${activeSessionCode != null}">
+                    <a th:href="@{/room2-preview.html(session=${activeSessionCode})}">Open Room 2</a>
+                </p>
                 <p class="muted-message" th:if="${joinErrorMessage != null}" th:text="${joinErrorMessage}">
                     Μήνυμα σφάλματος.
                 </p>

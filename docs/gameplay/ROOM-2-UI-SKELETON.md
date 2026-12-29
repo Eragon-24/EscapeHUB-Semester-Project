@@ -4,7 +4,11 @@
 
 Room 2 (`room-2`) is **Exploration Branch A** of *The Abandoned Laboratory*. It shares the exact `960x640` canvas coordinate system, walkable floor bounds (`left: 75, top: 95, right: 885, bottom: 570`), player radius (`18`), and dark-lab palette of Room 1 and Room 3.
 
-Preview locally at `/room2-preview.html` (or `/room2-preview.html?room2Debug=1` for zones, obstacles, door trigger zones, entry points, and anchors).
+Open `/room2-preview.html?session=ABC123` from an authenticated active game session. Move near a blue `i` or yellow `?` marker and press `E` to add its clue to the shared journal or submit the Room 2 puzzle. Use `&room2Debug=1` to show zones, obstacles, door trigger zones, entry points, and anchors.
+
+## Multiplayer status
+
+Player movement in this Room 2 preview is still local to the browser. Other players' positions and movement are not synchronized yet; multiplayer movement wiring remains pending. Entering Room 2 changes the shared game room, and clue recording and puzzle answers use the session-backed APIs.
 
 ## Connection Contract (for Player Models & Connections)
 
@@ -23,9 +27,9 @@ Preview locally at `/room2-preview.html` (or `/room2-preview.html?room2Debug=1` 
 - Depth-sorted furniture items are exposed via `EscapeHubRoom2.getDepthItems()` for compatibility with `EscapeHubRoomRenderer`.
 - After async image loading, call `window.EscapeHubRoom2PreviewRender()` if defined.
 
-## Candidate Room 2 Puzzles (Next PR)
+## Room 2 Puzzles
 
-| Slot ID | Furniture | Candidate Concept |
+| Slot ID | Furniture | Puzzle |
 | --- | --- | --- |
 | `slot-containment` | `containment-console` | Stabilize containment chamber parameters / pressure code |
 | `slot-cipher` | `cipher-workbench` | Decode laboratory specimen log |
