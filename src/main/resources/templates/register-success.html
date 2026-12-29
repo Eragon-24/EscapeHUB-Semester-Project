@@ -7,10 +7,16 @@
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
-<main class="container">
-    <h1>Καλώς ήρθες, <span th:text="${username}">χρήστη</span>!</h1>
-    <p>Ο λογαριασμός σου δημιουργήθηκε επιτυχώς.</p>
-    <p><a th:href="@{/}">Μετάβαση στην Αρχική</a></p>
+<main class="page-shell">
+    <section class="hero">
+        <p class="eyebrow">EscapeHub · Επιβεβαίωση</p>
+        <h1>Καλώς ήρθες, <span th:text="${username}">χρήστη</span>!</h1>
+        <p class="subtitle">Ο λογαριασμός σου δημιουργήθηκε επιτυχώς. Μπορείς πλέον να συνδεθείς στην αποστολή.</p>
+        <div class="action-grid">
+            <a class="primary-cta" th:href="@{/login}">Σύνδεση →</a>
+            <a class="secondary-cta" th:href="@{/}">Μετάβαση στην Αρχική</a>
+        </div>
+    </section>
 </main>
 </body>
 </html>

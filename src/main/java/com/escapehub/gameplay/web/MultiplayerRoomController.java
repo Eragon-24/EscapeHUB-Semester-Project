@@ -92,6 +92,8 @@ public class MultiplayerRoomController {
                     isActiveParticipant(normalizedCode, principal.getName());
 
             model.addAttribute("canLeaveSession", activeParticipant);
+            model.addAttribute("canEndSession",
+                    activeParticipant && isSessionCreator(normalizedCode, principal.getName()));
 
             if (activeParticipant) {
                 gameSessionRepository.findByJoinCode(normalizedCode)
@@ -114,6 +116,9 @@ public class MultiplayerRoomController {
 
         if (!model.containsAttribute("canLeaveSession")) {
             model.addAttribute("canLeaveSession", false);
+        }
+        if (!model.containsAttribute("canEndSession")) {
+            model.addAttribute("canEndSession", false);
         }
 
         return "multiplayer-room";
@@ -243,6 +248,12 @@ public class MultiplayerRoomController {
         return sessionParticipants.isActive()
                 && sessionParticipants.getPlayers().stream()
                 .anyMatch(player -> player.equalsIgnoreCase(username));
+    }
+
+    private boolean isSessionCreator(final String joinCode, final String username) {
+        return gameSessionRepository.findByJoinCode(joinCode)
+                .map(session -> session.creatorUsername().equalsIgnoreCase(username))
+                .orElse(false);
     }
 
     /**
