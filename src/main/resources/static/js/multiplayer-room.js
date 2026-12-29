@@ -360,6 +360,23 @@
         }
     }
 
+    function syncRoomDoorLocks() {
+        if (!room1 || typeof room1.setDoorUnlocked !== 'function'
+            || !window.EscapeHubSharedState) return;
+        var keys = window.EscapeHubSharedState.current().collectedItems;
+        room1.setDoorUnlocked('door-left', keys.indexOf('STORAGE_KEY') !== -1);
+        room1.setDoorUnlocked('door-right', keys.indexOf('OFFICE_KEY') !== -1);
+        render();
+        var status = document.getElementById('room-door-status');
+        if (status) {
+            status.textContent = 'Πόρτα 2: ' + (keys.indexOf('STORAGE_KEY') !== -1 ? 'ανοιχτή' : 'κλειδωμένη')
+                + ' · Πόρτα 3: ' + (keys.indexOf('OFFICE_KEY') !== -1 ? 'ανοιχτή' : 'κλειδωμένη');
+        }
+    }
+
+    window.addEventListener('escapehub:progress', syncRoomDoorLocks);
+    syncRoomDoorLocks();
+
 
     function canMoveTo(x, y) {
         if (x < 75 + playerRadius || x > 885 - playerRadius

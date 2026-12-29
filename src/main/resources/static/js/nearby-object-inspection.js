@@ -9,7 +9,21 @@
             this.objectDescription = document.getElementById('inspection-object-description');
             this.pending = false;
             this.interactionDistance = 75;
-            this.notebook = { x: 293, y: 223, id: 'Παλιό Σημειωματάριο', name: 'Σημειωματάριο' };
+            this.puzzleTargets = [
+                { left: 272, right: 314, top: 207, bottom: 239,
+                    puzzleId: 'element-sequence', prompt: 'Άνοιγμα παζλ στοιχείων' },
+                { left: 725, right: 850, top: 500, bottom: 555,
+                    puzzleId: 'historical-images', prompt: 'Άνοιγμα εικόνων Wikimedia' },
+                { left: 420, right: 540, top: 335, bottom: 395,
+                    puzzleId: 'switch-sequence', prompt: 'Άνοιγμα ηλεκτρικού πίνακα' },
+                { left: 77, right: 100, top: 190, bottom: 254,
+                    puzzleId: 'caesar-secret', prompt: 'Άνοιγμα κρυπτογραφημένου μηνύματος' }
+            ];
+            this.triadStations = [
+                {left: 190, right: 340, top: 395, bottom: 450, actionId: 'west-station', label: 'δυτικό'},
+                {left: 420, right: 540, top: 335, bottom: 395, actionId: 'center-station', label: 'κεντρικό'},
+                {left: 725, right: 850, top: 500, bottom: 555, actionId: 'east-station', label: 'ανατολικό'}
+            ];
             this.chest = { left: 680, right: 820, top: 195, bottom: 305 };
             if (!this.canvas || !this.dialog) return;
             this.createInteractionPrompt();
@@ -23,8 +37,18 @@
                 if (event.code !== 'KeyE') return;
                 event.preventDefault();
 
-                if (this.isPlayerNearNotebook()) {
-                    this.requestInspection(this.notebook.id);
+                var station = this.nearestTriadStation();
+                if (event.shiftKey && station) {
+                    if (typeof window.EscapeHubSubmitPuzzleAction === 'function') {
+                        window.EscapeHubSubmitPuzzleAction('triad-keys', station.actionId);
+                    }
+                    return;
+                }
+                var target = this.nearestPuzzleTarget();
+                if (target) {
+                    if (typeof window.EscapeHubFocusPuzzle === 'function') {
+                        window.EscapeHubFocusPuzzle(target.puzzleId);
+                    }
                 } else if (this.isPlayerNearChest()) {
                     if (typeof window.EscapeHubFocusPuzzle === 'function') {
                         window.EscapeHubFocusPuzzle('chest');
@@ -37,18 +61,23 @@
         createInteractionPrompt() {
             this.prompt = document.createElement('div');
             this.prompt.className = 'interaction-prompt';
-            this.prompt.textContent = 'E — Εξέταση Σημειωματάριο';
+            this.prompt.textContent = 'E — Εξέταση αντικειμένου';
             this.prompt.hidden = true;
             this.canvas.insertAdjacentElement('afterend', this.prompt);
         }
-        isPlayerNearNotebook() {
+        isPlayerNearTarget(object) {
             if (typeof window.escapeHubGetPlayerPosition !== 'function') return false;
             const player = window.escapeHubGetPlayerPosition();
-            const left = 272, right = 314, top = 207, bottom = 239;
-            const closestX = Math.max(left, Math.min(player.x, right));
-            const closestY = Math.max(top, Math.min(player.y, bottom));
+            const closestX = Math.max(object.left, Math.min(player.x, object.right));
+            const closestY = Math.max(object.top, Math.min(player.y, object.bottom));
             const dx = player.x - closestX, dy = player.y - closestY;
             return Math.sqrt(dx * dx + dy * dy) <= this.interactionDistance;
+        }
+        nearestPuzzleTarget() {
+            return this.puzzleTargets.find((object) => this.isPlayerNearTarget(object)) || null;
+        }
+        nearestTriadStation() {
+            return this.triadStations.find((station) => this.isPlayerNearTarget(station)) || null;
         }
         isPlayerNearChest() {
             if (typeof window.escapeHubGetPlayerPosition !== 'function') return false;
@@ -64,8 +93,14 @@
                 return;
             }
 
-            if (this.isPlayerNearNotebook()) {
-                this.prompt.textContent = 'E — Εξέταση Σημειωματάριο';
+            const target = this.nearestPuzzleTarget();
+            if (target) {
+                this.prompt.textContent = 'E — ' + target.prompt;
+                const station = this.nearestTriadStation();
+                if (station) this.prompt.textContent += ' · Shift+E — Σταθμός ' + station.label;
+                this.prompt.hidden = false;
+            } else if (this.nearestTriadStation()) {
+                this.prompt.textContent = 'Shift+E — Ενεργοποίηση σταθμού ομάδας';
                 this.prompt.hidden = false;
             } else if (this.isPlayerNearChest()) {
                 this.prompt.textContent = 'E — Άνοιγμα γρίφου σεντουκιού';
@@ -73,30 +108,6 @@
             } else {
                 this.prompt.hidden = true;
             }
-        }
-        requestInspection(objectId) {
-            if (this.pending || this.dialog.open || !this.isPlayerNearNotebook()) return;
-            this.pending = true;
-            this.prompt.hidden = true;
-            this.objectName.textContent = 'Εξέταση αντικειμένου';
-            this.objectDescription.textContent = 'Έλεγχος...';
-            this.dialog.showModal();
-            fetch('/api/room/objects/' + encodeURIComponent(objectId) + '/inspection')
-                .then((response) => {
-                    if (!response.ok) throw new Error('Δεν ήταν δυνατή η εξέταση αυτού του αντικειμένου.');
-                    return response.json();
-                })
-                .then((result) => {
-                    if (typeof result.name !== 'string' || typeof result.description !== 'string')
-                        throw new Error('Η απάντηση από τον διακομιστή δεν ήταν έγκυρη.');
-                    this.objectName.textContent = result.name;
-                    this.objectDescription.textContent = result.description;
-                })
-                .catch(() => {
-                    this.objectName.textContent = 'Δεν ήταν δυνατή η εξέταση';
-                    this.objectDescription.textContent = 'Δεν ήταν δυνατή η εξέταση αυτού του αντικειμένου.';
-                })
-                .finally(() => { this.pending = false; });
         }
     }
     window.NearbyObjectInspection = NearbyObjectInspection;

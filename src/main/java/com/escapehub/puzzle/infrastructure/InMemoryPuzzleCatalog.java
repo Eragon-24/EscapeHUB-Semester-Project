@@ -25,7 +25,35 @@ public class InMemoryPuzzleCatalog implements PuzzleCatalog {
                     "control-panel",
                     "Πίνακας ελέγχου εργαστηρίου",
                     "Επανέφερε την τροφοδοσία του εργαστηρίου εκτελώντας τις σωστές ενέργειες στη σειρά.",
-                    "", List.of("switch-on", "turn-valve", "inspect"), 2, false, "power"));
+                    "", List.of("switch-on", "turn-valve", "inspect"), 2, false, "power"),
+            new PuzzleDefinition(
+                    "switch-sequence",
+                    "Σειρά ηλεκτρικού πίνακα",
+                    "Ενεργοποίησε τους τέσσερις διακόπτες στη σειρά που βρήκες στο clue.",
+                    "", List.of("switch-1", "switch-3", "switch-2", "switch-4"), 1),
+            new PuzzleDefinition(
+                    "element-sequence",
+                    "Το σημειωματάριο του επιστήμονα",
+                    "Βρες τους ατομικούς αριθμούς των στοιχείων με τη σειρά του σημειώματος και πληκτρολόγησε τον τετραψήφιο κωδικό.",
+                    "1678"),
+            new PuzzleDefinition(
+                    "historical-images",
+                    "Εικόνες από το Wikimedia",
+                    "Βάλε τις τέσσερις επιστημονικές εικόνες από την παλαιότερη στη νεότερη και υπέβαλε τα τελευταία ψηφία των χρονολογιών.",
+                    "8226"),
+            new PuzzleDefinition(
+                    "caesar-secret",
+                    "Το κρυπτογραφημένο μήνυμα",
+                    "Αποκρυπτογράφησε το μήνυμα και γράψε την τελική λέξη.",
+                    "SECRET"),
+            new PuzzleDefinition(
+                    "triad-keys",
+                    "Τρεις σταθμοί — δύο κλειδιά",
+                    "Τρεις διαφορετικοί παίκτες πρέπει να ενεργοποιήσουν τους σταθμούς με τη σειρά: "
+                            + "δυτικός σταθμός στο τραπέζι πειραμάτων, κεντρικός σταθμός στην κονσόλα ρεύματος, "
+                            + "ανατολικός σταθμός στον παλιό υπολογιστή. Κάθε σταθμό πρέπει να τον πατήσει "
+                            + "διαφορετικός παίκτης.",
+                    List.of("west-station", "center-station", "east-station"), 3));
 
     private final List<PuzzleDefinition> puzzles;
 

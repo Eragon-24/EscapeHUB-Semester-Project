@@ -30,10 +30,16 @@ class PuzzleDefinitionTest {
     void catalogProvidesTheChestPuzzle() {
         final InMemoryPuzzleCatalog catalog = new InMemoryPuzzleCatalog();
 
-        assertEquals(2, catalog.findAll().size());
         assertTrue(catalog.findById("chest").isPresent());
         assertTrue(catalog.findById("control-panel").orElseThrow().isActionSequencePuzzle());
         assertEquals(2, catalog.findById("control-panel").orElseThrow().requiredDistinctPlayers());
+        assertEquals("1678", catalog.findById("element-sequence").orElseThrow().solution());
+        assertEquals("8226", catalog.findById("historical-images").orElseThrow().solution());
+        assertEquals("SECRET", catalog.findById("caesar-secret").orElseThrow().solution());
+        assertEquals(
+                java.util.List.of("switch-1", "switch-3", "switch-2", "switch-4"),
+                catalog.findById("switch-sequence").orElseThrow().requiredActions());
+        assertEquals(3, catalog.findById("triad-keys").orElseThrow().requiredDistinctPlayers());
         assertTrue(catalog.findById("nope").isEmpty());
     }
 
