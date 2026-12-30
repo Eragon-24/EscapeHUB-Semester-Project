@@ -34,6 +34,20 @@
         { minX: 430, minY: 92, maxX: 530, maxY: 142 }
     ];
 
+    // Room connections: arrival through a door, and leaving through the doors of Room 1.
+    var connections = window.EscapeHubRoomConnections || null;
+    var avatar = window.EscapeHubPlayerAvatar || null;
+    var roomDoors = room1 && typeof room1.getExitPoints === 'function' ? room1.getExitPoints() : [];
+    var sessionCode = connections ? connections.sessionParam(window.location.search) : null;
+    var arrivalPoint = connections
+        ? connections.arrival('room-1', roomDoors, localPlayer, canMoveTo, window.location.search, playerRadius)
+        : { x: localPlayer.x, y: localPlayer.y, from: null, door: null };
+    var doorTracker = null;
+    var leaving = false;
+    var localFacing = arrivalPoint.from ? 'down' : 'up';
+    // The final room door is always passable; the side doors follow the shared keys (syncRoomDoorLocks).
+    var openDoors = { 'door-top': true };
+
     function resolveSessionId() {
         if (sessionLeft) {
             try {
@@ -220,7 +234,11 @@
         context.fill();
     }
 
-    function drawPlayerAvatar(x, y, label, fillColor, strokeColor) {
+    function drawPlayerAvatar(x, y, label, fillColor, strokeColor, model) {
+        if (avatar && model) {
+            avatar.draw(context, x, y, model);
+            return;
+        }
         context.fillStyle = 'rgba(15, 18, 20, 0.55)';
         context.beginPath();
         context.ellipse(x, y + 14, 18, 7, 0, 0, Math.PI * 2);
@@ -271,7 +289,8 @@
                                 position.y,
                                 label,
                                 '#d97757',
-                                '#f6c2a8'
+                                '#f6c2a8',
+                                { name: label, local: false }
                             );
                         }
                     });
@@ -292,7 +311,8 @@
                         localY,
                         '\u0395\u03c3\u03cd',
                         '#2a9d8f',
-                        '#a8e6cf'
+                        '#a8e6cf',
+                        { local: true, facing: localFacing }
                     );
                 }
             });
@@ -339,7 +359,8 @@
                         player.position.y,
                         player.username,
                         '#d97757',
-                        '#f6c2a8'
+                        '#f6c2a8',
+                        { name: player.username, local: false }
                     );
                 }
             });
@@ -351,7 +372,8 @@
                 localPlayer.y,
                 '\u0395\u03c3\u03cd',
                 '#2a9d8f',
-                '#a8e6cf'
+                '#a8e6cf',
+                { local: true, facing: localFacing }
             );
         }
 
@@ -364,8 +386,10 @@
         if (!room1 || typeof room1.setDoorUnlocked !== 'function'
             || !window.EscapeHubSharedState) return;
         var keys = window.EscapeHubSharedState.current().collectedItems;
-        room1.setDoorUnlocked('door-left', keys.indexOf('STORAGE_KEY') !== -1);
-        room1.setDoorUnlocked('door-right', keys.indexOf('OFFICE_KEY') !== -1);
+        openDoors['door-left'] = keys.indexOf('STORAGE_KEY') !== -1;
+        openDoors['door-right'] = keys.indexOf('OFFICE_KEY') !== -1;
+        room1.setDoorUnlocked('door-left', openDoors['door-left']);
+        room1.setDoorUnlocked('door-right', openDoors['door-right']);
         render();
         var status = document.getElementById('room-door-status');
         if (status) {
@@ -435,7 +459,11 @@
                 return response.json();
             })
             .then(function (position) {
-                if (position) {
+                if (arrivalPoint.from) {
+                    // Arriving through a door wins over the last saved position.
+                    localPlayer.x = arrivalPoint.x;
+                    localPlayer.y = arrivalPoint.y;
+                } else if (position) {
                     if (!Number.isFinite(position.x)
                         || !Number.isFinite(position.y)) {
                         throw new Error('Invalid saved player position.');
@@ -445,6 +473,7 @@
                     localPlayer.y = position.y;
                 }
 
+                startDoorTracking();
                 positionInitialized = true;
                 render();
 
@@ -583,12 +612,50 @@
         initializeLocalPosition();
     } else {
         // Standalone demo room: allow local movement without a session.
+        if (arrivalPoint.from) {
+            localPlayer.x = arrivalPoint.x;
+            localPlayer.y = arrivalPoint.y;
+        }
+        startDoorTracking();
         positionInitialized = true;
         render();
     }
 
+    if (arrivalPoint.from && connections) {
+        connections.announceArrival('room-1', sessionCode);
+    }
+
+    function startDoorTracking() {
+        if (connections) {
+            doorTracker = connections.createDoorTracker(roomDoors, localPlayer.x, localPlayer.y);
+        }
+    }
+
+    function showDoorMessage(message) {
+        var status = document.getElementById('room-door-status');
+        if (status) {
+            status.textContent = message;
+        }
+    }
+
+    /** Leaves Room 1 when the player has just stepped onto the trigger zone of a passable door. */
+    function checkDoors() {
+        if (!doorTracker || leaving) {
+            return;
+        }
+        var door = doorTracker.update(localPlayer.x, localPlayer.y);
+        if (!door || !connections.destination('room-1', door.id)) {
+            return;
+        }
+        if (openDoors[door.id] !== true) {
+            showDoorMessage('Η πόρτα «' + door.label + '» είναι κλειδωμένη.');
+            return;
+        }
+        leaving = connections.go('room-1', door.id, sessionCode);
+    }
+
     window.addEventListener('keydown', function (event) {
-        if (!positionInitialized) {
+        if (!positionInitialized || leaving) {
             return;
         }
 
@@ -627,12 +694,19 @@
             moved = true;
         }
 
+        if (avatar) {
+            localFacing = avatar.facingFor(dx, dy, localFacing);
+        }
+
         if (moved) {
             render();
             pushLocalPosition();
+            checkDoors();
+        } else {
+            render();
         }
     });
-    window.addEventListener('room1ArtAssetsLoaded', render);6
+    window.addEventListener('room1ArtAssetsLoaded', render);
     render();
 
 
