@@ -3,6 +3,7 @@
 All notable changes to EscapeHub are documented here, newest first. Versions are Git tags; the Docker image `ghcr.io/eragon-24/escapehub` is published for each `vX.Y.Z` tag. Entries reference user stories (US-nnn). Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+- Complete gameplay MVP acceptance with both missions (US-056): `GameplayMvpAcceptanceTest` and `docs/testing/US-056-GAMEPLAY-MVP-ACCEPTANCE.md`.
 
 ## [v0.1.7] – (date of the release tag)
 Final release candidate; verified with the [release verification checklist](docs/release/RELEASE-VERIFICATION.md) (US-058). Changes since v0.1.6:
