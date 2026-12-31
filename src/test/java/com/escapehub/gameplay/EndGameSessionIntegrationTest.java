@@ -1,6 +1,7 @@
 package com.escapehub.gameplay;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -27,7 +28,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Verifies the end-session button/endpoint lifecycle and upgraded public/room UI pages.
+ * Verifies the host-only end-session button/endpoint lifecycle and upgraded public/room UI pages.
  */
 @SpringBootTest
 class EndGameSessionIntegrationTest {
@@ -54,7 +55,7 @@ class EndGameSessionIntegrationTest {
     }
 
     @Test
-    void activeParticipantCanSeeEndButtonAndTerminateSession() throws Exception {
+    void hostCanSeeEndButtonAndTerminateSession() throws Exception {
         final GameSession session = createSessionService.createSession("end_alice");
         joinSessionService.joinSession(session.joinCode(), "end_bob");
 
@@ -85,6 +86,27 @@ class EndGameSessionIntegrationTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/multiplayer-room"))
                 .andExpect(flash().attributeExists("endSessionErrorMessage"));
+    }
+
+    @Test
+    void nonCreatorTeammateCannotSeeEndButtonOrTerminateSession() throws Exception {
+        final GameSession session = createSessionService.createSession("end_host");
+        joinSessionService.joinSession(session.joinCode(), "end_member");
+
+        mockMvc.perform(get("/multiplayer-room")
+                        .param("session", session.joinCode())
+                        .with(user("end_member")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("id=\"end-session-button\""))));
+
+        mockMvc.perform(post("/game-sessions/{joinCode}/end", session.joinCode())
+                        .with(user("end_member"))
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/multiplayer-room"))
+                .andExpect(flash().attributeExists("endSessionErrorMessage"));
+
+        assertTrue(participantsRepository.findBySessionId(session.id()).orElseThrow().isActive());
     }
 
     @Test

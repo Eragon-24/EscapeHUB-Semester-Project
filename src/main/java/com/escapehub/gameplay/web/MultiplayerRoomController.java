@@ -1,4 +1,3 @@
-
 package com.escapehub.gameplay.web;
 
 import com.escapehub.gameplay.application.GameSessionRepository;
@@ -7,12 +6,15 @@ import com.escapehub.gameplay.application.MissionRunRepository;
 import com.escapehub.gameplay.application.RoomItemCatalog;
 import com.escapehub.gameplay.application.SessionParticipantsRepository;
 import com.escapehub.gameplay.domain.GameSession;
+import com.escapehub.gameplay.domain.MissionRun;
 import com.escapehub.gameplay.domain.Room;
 import com.escapehub.gameplay.domain.SessionParticipants;
 import com.escapehub.mission.application.MissionCatalog;
+import com.escapehub.mission.domain.MissionDefinition;
 import java.security.Principal;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
@@ -21,9 +23,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
-import com.escapehub.gameplay.domain.MissionRun;
-import com.escapehub.mission.domain.MissionDefinition;
-import java.util.UUID;
 
 /**
  * Serves the multiplayer room layout and its read-only object-inspection resource.
@@ -90,9 +89,11 @@ public class MultiplayerRoomController {
 
             final boolean activeParticipant =
                     isActiveParticipant(normalizedCode, principal.getName());
+            final boolean isCreator =
+                    isSessionCreator(normalizedCode, principal.getName());
 
             model.addAttribute("canLeaveSession", activeParticipant);
-            model.addAttribute("canEndSession", activeParticipant);
+            model.addAttribute("canEndSession", activeParticipant && isCreator);
 
             if (activeParticipant) {
                 gameSessionRepository.findByJoinCode(normalizedCode)
@@ -122,7 +123,6 @@ public class MultiplayerRoomController {
 
         return "multiplayer-room";
     }
-
 
     private void populateRoomModel(
             final String session,
@@ -226,7 +226,6 @@ public class MultiplayerRoomController {
         return Optional.empty();
     }
 
-
     private boolean isActiveParticipant(final String joinCode, final String username) {
         final Optional<GameSession> session = gameSessionRepository.findByJoinCode(joinCode);
 
@@ -247,6 +246,12 @@ public class MultiplayerRoomController {
         return sessionParticipants.isActive()
                 && sessionParticipants.getPlayers().stream()
                 .anyMatch(player -> player.equalsIgnoreCase(username));
+    }
+
+    private boolean isSessionCreator(final String joinCode, final String username) {
+        return gameSessionRepository.findByJoinCode(joinCode)
+                .map(session -> session.creatorUsername().equalsIgnoreCase(username))
+                .orElse(false);
     }
 
     /**
