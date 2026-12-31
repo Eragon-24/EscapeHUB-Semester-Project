@@ -1,9 +1,10 @@
 /*
  * Room 2 clues (shared journal handoff for Room 1 & Room 3) and Room 2 puzzle bindings.
  *
- * Maps Room 2 hint spots to EvidenceCatalog IDs (POST /game-sessions/{joinCode}/journal)
- * and Room 2 puzzle slots to backend PuzzleCatalog IDs
- * (POST /game-sessions/{sessionId}/puzzles/{puzzleId}/answer).
+ * Maps Room 2 hint spots to EvidenceCatalog IDs (POST /game-sessions/{joinCode}/journal),
+ * Room 2 puzzle slots to backend PuzzleCatalog IDs
+ * (POST /game-sessions/{sessionId}/puzzles/{puzzleId}/answer),
+ * and supports transitioning the active session into room-2.
  */
 (function (root) {
     'use strict';
@@ -149,12 +150,33 @@
         });
     }
 
+    function enterRoom2(joinCode) {
+        if (!joinCode) {
+            return Promise.reject(new Error('Invalid join code.'));
+        }
+        var url = '/game-sessions/' + encodeURIComponent(joinCode) + '/game/room';
+        return root.fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: getCsrfHeaders('application/json'),
+            body: JSON.stringify({ roomId: 'room-2' })
+        }).then(function (response) {
+            return response.json().then(function (body) {
+                if (!response.ok) {
+                    throw new Error(body.error || 'Αδυναμία εισόδου στο Δωμάτιο 2.');
+                }
+                return body;
+            });
+        });
+    }
+
     root.EscapeHubRoom2Interactions = {
         hintClues: HINT_CLUES,
         puzzleSlots: PUZZLE_SLOTS,
         getClueForHint: getClueForHint,
         getPuzzleForSlot: getPuzzleForSlot,
         recordClueToJournal: recordClueToJournal,
-        submitRoom2Puzzle: submitRoom2Puzzle
+        submitRoom2Puzzle: submitRoom2Puzzle,
+        enterRoom2: enterRoom2
     };
 })(typeof window !== 'undefined' ? window : globalThis);
