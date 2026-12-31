@@ -1,9 +1,10 @@
 /*
  * Room 2 clues (shared journal handoff for Room 1 & Room 3) and Room 2 puzzle bindings.
  *
- * Maps Room 2 hint spots to EvidenceCatalog IDs (POST /game-sessions/{joinCode}/journal)
- * and Room 2 puzzle slots to backend PuzzleCatalog IDs
- * (POST /game-sessions/{sessionId}/puzzles/{puzzleId}/answer).
+ * Maps Room 2 hint spots to EvidenceCatalog IDs (POST /game-sessions/{joinCode}/journal),
+ * Room 2 puzzle slots to backend PuzzleCatalog IDs
+ * (POST /game-sessions/{sessionId}/puzzles/{puzzleId}/answer),
+ * and supports transitioning the active session into room-2.
  */
 (function (root) {
     'use strict';
@@ -56,17 +57,23 @@
         'slot-containment': {
             puzzleId: 'room2-containment-code',
             furnitureId: 'containment-console',
-            title: 'Κονσόλα Περιορισμού'
+            title: 'Κονσόλα Περιορισμού',
+            prompt: 'Η κονσόλα περιορισμού δείχνει τρεις δεξαμενές σε πίεση 4 bar, 2 bar και 7 bar. '
+                + 'Εισαγάγετε τον 3-ψήφιο κωδικό σταθεροποίησης.'
         },
         'slot-cipher': {
             puzzleId: 'room2-specimen-cipher',
             furnitureId: 'cipher-workbench',
-            title: 'Πάγκος Αποκωδικοποίησης'
+            title: 'Πάγκος Αποκωδικοποίησης',
+            prompt: 'Η ετικέτα δείγματος στον πάγκο γράφει VHUXP με μετατόπιση Καίσαρα +3. '
+                + 'Αποκρυπτογραφήστε τη λέξη μετακινώντας κάθε γράμμα 3 θέσεις πίσω (5 λατινικά γράμματα).'
         },
         'slot-microscope': {
             puzzleId: 'room2-microscope-sample',
             furnitureId: 'microscope-station',
-            title: 'Σταθμός Μικροσκοπίου'
+            title: 'Σταθμός Μικροσκοπίου',
+            prompt: 'Το δείγμα στο μικροσκόπιο αντιστοιχεί στον κωδικό παρτίδας από το δελτίο '
+                + 'μεταφοράς των κιβωτίων (Δωμάτιο 2 -> Δωμάτιο 3). Εισαγάγετε τον κωδικό (μορφή SPEC-XXX).'
         }
     };
 
@@ -93,26 +100,6 @@
 
     function getPuzzleForSlot(slotId) {
         return PUZZLE_SLOTS[slotId] || null;
-    }
-
-    function enterRoom2(joinCode) {
-        if (!joinCode) {
-            return Promise.reject(new Error('A session code is required.'));
-        }
-        var url = '/game-sessions/' + encodeURIComponent(joinCode) + '/game/room';
-        return root.fetch(url, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: getCsrfHeaders('application/json'),
-            body: JSON.stringify({ roomId: 'room-2' })
-        }).then(function (response) {
-            return response.json().then(function (body) {
-                if (!response.ok) {
-                    throw new Error(body.error || 'Could not enter Room 2.');
-                }
-                return body;
-            });
-        });
     }
 
     function recordClueToJournal(joinCode, hintId) {
@@ -163,13 +150,33 @@
         });
     }
 
+    function enterRoom2(joinCode) {
+        if (!joinCode) {
+            return Promise.reject(new Error('Invalid join code.'));
+        }
+        var url = '/game-sessions/' + encodeURIComponent(joinCode) + '/game/room';
+        return root.fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: getCsrfHeaders('application/json'),
+            body: JSON.stringify({ roomId: 'room-2' })
+        }).then(function (response) {
+            return response.json().then(function (body) {
+                if (!response.ok) {
+                    throw new Error(body.error || 'Αδυναμία εισόδου στο Δωμάτιο 2.');
+                }
+                return body;
+            });
+        });
+    }
+
     root.EscapeHubRoom2Interactions = {
         hintClues: HINT_CLUES,
         puzzleSlots: PUZZLE_SLOTS,
         getClueForHint: getClueForHint,
         getPuzzleForSlot: getPuzzleForSlot,
-        enterRoom2: enterRoom2,
         recordClueToJournal: recordClueToJournal,
-        submitRoom2Puzzle: submitRoom2Puzzle
+        submitRoom2Puzzle: submitRoom2Puzzle,
+        enterRoom2: enterRoom2
     };
 })(typeof window !== 'undefined' ? window : globalThis);

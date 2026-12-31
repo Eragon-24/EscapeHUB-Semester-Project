@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Room 2 - Θάλαμος Πειραμάτων</title>
+    <link rel="stylesheet" href="/css/multiplayer-room.css">
+    <link rel="stylesheet" href="/css/nearby-object-inspection.css">
+</head>
+<body class="multiplayer-room-page">
+<main class="multiplayer-shell">
+    <header class="room-header">
+        <p class="eyebrow">EscapeHub · Room 2 · Θάλαμος Πειραμάτων</p>
+        <h1>Θάλαμος Πειραμάτων</h1>
+        <p class="room-description">
+            Χρησιμοποίησε <strong>WASD</strong> ή τα <strong>βελάκια</strong> για κίνηση και πάτα
+            <strong>E</strong> κοντά σε μπλε <strong>i</strong> (στοιχεία για το κοινό ημερολόγιο)
+            ή κίτρινο <strong>?</strong> (γρίφοι Δωματίου 2). Για σύνδεση με ενεργή συνεδρία,
+            άνοιξε με <code>?session=JOINCODE&amp;sessionId=UUID</code>.
+        </p>
+    </header>
+    <div class="room-board-panel">
+        <canvas id="room2-canvas" width="960" height="640" style="display:block;width:100%;height:auto"
+                aria-label="Απεικόνιση του Room 2"></canvas>
+        <div id="room2-interaction-prompt" class="interaction-prompt" hidden></div>
+        <p class="board-caption">
+            Κίτρινο <strong>?</strong> = γρίφος Room 2 · μπλε <strong>i</strong> =
+            σημείο hint (4 στοιχεία για Room 1 + 1 σύνδεση με Room 3) · δεξιά πόρτα = επιστροφή στο Δωμάτιο 1.
+        </p>
+    </div>
+
+    <dialog id="room2-interaction-dialog" class="object-inspection-dialog">
+        <div class="object-inspection-content">
+            <button type="button"
+                    id="room2-close-dialog"
+                    class="close-inspection-dialog"
+                    aria-label="Κλείσιμο">
+                &times;
+            </button>
+            <p id="room2-dialog-eyebrow" class="eyebrow">Δωμάτιο 2</p>
+            <h2 id="room2-dialog-title"></h2>
+            <p id="room2-dialog-body"></p>
+
+            <form id="room2-puzzle-form" hidden>
+                <label for="room2-puzzle-answer">Απάντηση γρίφου</label>
+                <input id="room2-puzzle-answer" type="text" autocomplete="off" required>
+                <button type="submit">Υποβολή απάντησης</button>
+            </form>
+
+            <p id="room2-dialog-feedback" class="muted-message" role="status" aria-live="polite"></p>
+        </div>
+    </dialog>
+</main>
+<script src="/js/room2-layout.js"></script>
+<script src="/js/room2-skeleton.js"></script>
+<script src="/js/room2-interactions.js"></script>
+<script src="/js/room2-preview.js"></script>
+</body>
+</html>

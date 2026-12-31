@@ -1,10 +1,8 @@
 /*
- * Room 2 movement preview.
- * Uses the same local player appearance and WASD / Arrow movement as Room 1 & Room 3.
- * Open /room2-preview.html or /room2-preview.html?room2Debug=1.
- *
- * Player movement remains local to this preview; other players are not synchronized here.
- * Journal and puzzle interactions still use the authenticated shared-session APIs.
+ * Room 2 interactive view / preview.
+ * Supports WASD / Arrow movement, obstacle collision, and pressing E near
+ * hint spots (records clues to the shared journal via EscapeHubRoom2Interactions)
+ * or puzzle slots (submits answers via EscapeHubRoom2Interactions).
  */
 (function () {
     'use strict';
@@ -12,6 +10,7 @@
     var canvas = document.getElementById('room2-canvas');
     var room = window.EscapeHubRoom2;
     var layout = window.EscapeHubRoom2Layout;
+    var interactions = window.EscapeHubRoom2Interactions || null;
 
     if (!canvas || !room || !layout) {
         return;
@@ -22,189 +21,251 @@
         return;
     }
 
+    var promptBanner = document.getElementById('room2-interaction-prompt');
+    var dialog = document.getElementById('room2-interaction-dialog');
+    var closeBtn = document.getElementById('room2-close-dialog');
+    var dialogEyebrow = document.getElementById('room2-dialog-eyebrow');
+    var dialogTitle = document.getElementById('room2-dialog-title');
+    var dialogBody = document.getElementById('room2-dialog-body');
+    var dialogFeedback = document.getElementById('room2-dialog-feedback');
+    var puzzleForm = document.getElementById('room2-puzzle-form');
+    var puzzleInput = document.getElementById('room2-puzzle-answer');
+
     var playerRadius = layout.playerRadius || 18;
     var moveStep = 12;
+    var interactionDistance = 75;
     var player = room.getSpawn();
-    var sessionForm = document.getElementById('room2-session-form');
-    var sessionCodeInput = document.getElementById('room2-session-code');
-    var sessionStatus = document.getElementById('room2-session-status');
-    var interactionCard = document.getElementById('room2-interaction-card');
-    var interactionTitle = document.getElementById('room2-interaction-title');
-    var interactionPrompt = document.getElementById('room2-interaction-prompt');
-    var interactionForm = document.getElementById('room2-interaction-form');
-    var interactionFeedback = document.getElementById('room2-interaction-feedback');
-    var journalLink = document.getElementById('room2-journal-link');
-    var joinCode = null;
-    var sessionId = null;
-    var puzzlePrompts = {};
-    var nearbyTarget = null;
-    var interactionRadius = 120;
+    var activePuzzleSlotId = null;
 
-    function responseBody(response) {
-        return response.json().catch(function () {
-            return {};
-        }).then(function (body) {
-            if (!response.ok) {
-                throw new Error(body.error || 'Could not load this session. Check the code and try again.');
-            }
-            return body;
-        });
+    var furnitureById = {};
+    layout.furniture.forEach(function (item) {
+        furnitureById[item.id] = item;
+    });
+
+    function resolveJoinCode() {
+        var params = new URLSearchParams(window.location.search);
+        var fromUrl = params.get('session') || params.get('joinCode');
+        if (fromUrl) {
+            return fromUrl.trim().toUpperCase();
+        }
+        try {
+            return window.sessionStorage.getItem('escapehub.activeJoinCode');
+        } catch (e) {
+            return null;
+        }
     }
 
-    function connectToSession(code) {
-        var cleanCode = (code || '').trim().toUpperCase();
-        if (!/^[A-Z0-9]{6}$/.test(cleanCode)) {
-            sessionStatus.textContent = 'Enter a valid six-character session code.';
-            return;
+    function resolveSessionId() {
+        var params = new URLSearchParams(window.location.search);
+        var fromUrl = params.get('sessionId');
+        if (fromUrl) {
+            return fromUrl.trim();
         }
+        try {
+            return window.sessionStorage.getItem('escapehub.activeSessionId');
+        } catch (e) {
+            return null;
+        }
+    }
 
-        sessionStatus.textContent = 'Connecting to the session...';
-        window.EscapeHubRoom2Interactions.enterRoom2(cleanCode).then(function (state) {
-            joinCode = cleanCode;
-            sessionId = state.sessionId;
-            sessionCodeInput.value = cleanCode;
-            sessionStatus.textContent = 'Connected. Move near a blue i or yellow ? and press E.';
-            return fetch('/game-sessions/' + encodeURIComponent(sessionId) + '/puzzles', {
-                credentials: 'same-origin',
-                headers: {'Accept': 'application/json'}
-            }).then(responseBody);
-        }).then(function (puzzles) {
-            puzzlePrompts = {};
-            puzzles.forEach(function (puzzle) {
-                puzzlePrompts[puzzle.id] = puzzle;
-            });
-        }).catch(function (error) {
-            sessionStatus.textContent = error.message;
-        });
+    function distanceToRect(px, py, rect) {
+        var closestX = Math.max(rect.x, Math.min(px, rect.x + rect.w));
+        var closestY = Math.max(rect.y, Math.min(py, rect.y + rect.h));
+        var dx = px - closestX;
+        var dy = py - closestY;
+        return Math.sqrt(dx * dx + dy * dy);
     }
 
     function findNearbyTarget() {
-        var targets = [];
-        layout.hintSpots.forEach(function (spot) {
-            targets.push({kind: 'hint', value: spot});
-        });
-        layout.puzzleSlots.forEach(function (slot) {
-            targets.push({kind: 'puzzle', value: slot});
-        });
+        if (!interactions) {
+            return null;
+        }
+        var best = null;
 
-        var nearest = null;
-        var nearestDistance = interactionRadius;
-        targets.forEach(function (target) {
-            var dx = player.x - target.value.anchor.x;
-            var dy = player.y - target.value.anchor.y;
-            var distance = Math.sqrt(dx * dx + dy * dy);
-            if (distance <= nearestDistance) {
-                nearest = target;
-                nearestDistance = distance;
+        layout.hintSpots.forEach(function (spot) {
+            var clue = interactions.getClueForHint(spot.id);
+            if (!clue) {
+                return;
+            }
+            var rect = furnitureById[spot.furnitureId]
+                || { x: spot.anchor.x - 10, y: spot.anchor.y - 10, w: 20, h: 20 };
+            var dist = distanceToRect(player.x, player.y, rect);
+            if (dist <= interactionDistance && (!best || dist < best.dist)) {
+                best = { kind: 'hint', id: spot.id, data: clue, dist: dist };
             }
         });
-        return nearest;
+
+        layout.puzzleSlots.forEach(function (slot) {
+            var puzzle = interactions.getPuzzleForSlot(slot.id);
+            if (!puzzle) {
+                return;
+            }
+            var rect = furnitureById[slot.furnitureId]
+                || { x: slot.anchor.x - 10, y: slot.anchor.y - 10, w: 20, h: 20 };
+            var dist = distanceToRect(player.x, player.y, rect);
+            if (dist <= interactionDistance && (!best || dist < best.dist)) {
+                best = { kind: 'puzzle', id: slot.id, data: puzzle, dist: dist };
+            }
+        });
+
+        return best;
     }
 
-    function updateNearbyTarget() {
-        nearbyTarget = findNearbyTarget();
-        var status = document.getElementById('room2-nearby-status');
-        if (!status) {
+    function updatePrompt() {
+        if (!promptBanner) {
             return;
         }
-        if (!nearbyTarget) {
-            status.textContent = 'Move close to a blue i or yellow ? marker, then press E to interact.';
+        if (dialog && dialog.open) {
+            promptBanner.hidden = true;
             return;
         }
-        var mapping = nearbyTarget.kind === 'hint'
-            ? window.EscapeHubRoom2Interactions.getClueForHint(nearbyTarget.value.id)
-            : window.EscapeHubRoom2Interactions.getPuzzleForSlot(nearbyTarget.value.id);
-        status.textContent = 'Nearby: ' + mapping.title + ' — press E to interact.';
+        var target = findNearbyTarget();
+        if (!target) {
+            promptBanner.hidden = true;
+            return;
+        }
+        promptBanner.textContent = target.kind === 'hint'
+            ? 'E — Εξέταση στοιχείου: ' + target.data.title
+            : 'E — Άνοιγμα γρίφου: ' + target.data.title;
+        promptBanner.hidden = false;
     }
 
-    function showClueResult(target) {
-        var clue = window.EscapeHubRoom2Interactions.getClueForHint(target.id);
-        interactionCard.hidden = false;
-        interactionTitle.textContent = clue.title;
-        interactionPrompt.textContent = clue.summary;
-        interactionForm.replaceChildren();
-        interactionFeedback.textContent = 'Adding this clue to the shared journal...';
-        journalLink.hidden = true;
+    function openDialog() {
+        if (!dialog) {
+            return;
+        }
+        if (typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute('open', 'open');
+        }
+        updatePrompt();
+    }
 
-        window.EscapeHubRoom2Interactions.recordClueToJournal(joinCode, target.id)
+    function closeDialog() {
+        if (!dialog) {
+            return;
+        }
+        activePuzzleSlotId = null;
+        if (typeof dialog.close === 'function') {
+            dialog.close();
+        } else {
+            dialog.removeAttribute('open');
+        }
+        updatePrompt();
+    }
+
+    function handleHintInteraction(target) {
+        activePuzzleSlotId = null;
+        if (puzzleForm) {
+            puzzleForm.hidden = true;
+        }
+        if (dialogEyebrow) {
+            dialogEyebrow.textContent = 'Στοιχείο Δωματίου 2 · Κοινό Ημερολόγιο';
+        }
+        if (dialogTitle) {
+            dialogTitle.textContent = target.data.title;
+        }
+        if (dialogBody) {
+            dialogBody.textContent = target.data.summary;
+        }
+
+        var joinCode = resolveJoinCode();
+        if (!joinCode) {
+            if (dialogFeedback) {
+                dialogFeedback.textContent =
+                    'Προεπισκόπηση εκτός συνεδρίας — προσθέστε ?session=CODE για αυτόματη '
+                    + 'καταχώρηση στο κοινό ημερολόγιο.';
+            }
+            openDialog();
+            return;
+        }
+
+        if (dialogFeedback) {
+            dialogFeedback.textContent = 'Καταχώρηση στο κοινό ημερολόγιο...';
+        }
+        openDialog();
+
+        interactions.recordClueToJournal(joinCode, target.id)
             .then(function (result) {
-                interactionFeedback.textContent = result.duplicate
-                    ? 'This clue is already in the shared journal.'
-                    : 'Clue added to the shared journal.';
-                journalLink.href = '/game-sessions/' + encodeURIComponent(joinCode) + '/journal/view';
-                journalLink.hidden = false;
-            }).catch(function (error) {
-                interactionFeedback.textContent = error.message;
+                if (dialogFeedback) {
+                    dialogFeedback.textContent = result.duplicate
+                        ? 'Το στοιχείο υπάρχει ήδη στο κοινό ημερολόγιο της ομάδας.'
+                        : 'Το στοιχείο καταχωρήθηκε στο κοινό ημερολόγιο της ομάδας!';
+                }
+            })
+            .catch(function (error) {
+                if (dialogFeedback) {
+                    dialogFeedback.textContent = error.message;
+                }
             });
     }
 
-    function showPuzzleForm(target) {
-        var slot = window.EscapeHubRoom2Interactions.getPuzzleForSlot(target.id);
-        var puzzle = puzzlePrompts[slot.puzzleId];
-        interactionCard.hidden = false;
-        interactionTitle.textContent = slot.title;
-        interactionForm.replaceChildren();
-        journalLink.hidden = true;
-
-        if (!puzzle) {
-            interactionPrompt.textContent = 'This puzzle is not available in the connected session yet.';
-            interactionFeedback.textContent = 'Return to the Room 2 game and connect to its active session.';
-            return;
+    function handlePuzzleInteraction(target) {
+        activePuzzleSlotId = target.id;
+        if (dialogEyebrow) {
+            dialogEyebrow.textContent = 'Γρίφος Δωματίου 2';
         }
-
-        interactionPrompt.textContent = puzzle.prompt;
-        interactionFeedback.textContent = '';
-        var form = document.createElement('form');
-        var label = document.createElement('label');
-        var answer = document.createElement('input');
-        var submit = document.createElement('button');
-        label.textContent = 'Answer';
-        label.htmlFor = 'room2-puzzle-answer';
-        answer.id = 'room2-puzzle-answer';
-        answer.name = 'answer';
-        answer.type = 'text';
-        answer.required = true;
-        submit.type = 'submit';
-        submit.textContent = 'Submit answer';
-        form.appendChild(label);
-        form.appendChild(answer);
-        form.appendChild(submit);
-        form.addEventListener('submit', function (event) {
-            event.preventDefault();
-            submit.disabled = true;
-            interactionFeedback.textContent = 'Checking your answer...';
-            window.EscapeHubRoom2Interactions.submitRoom2Puzzle(sessionId, target.id, answer.value)
-                .then(function (result) {
-                    interactionFeedback.textContent = result.message;
-                    if (result.status === 'ACCEPTED' || result.status === 'ALREADY_SOLVED') {
-                        answer.disabled = true;
-                        submit.disabled = true;
-                    } else {
-                        submit.disabled = false;
-                    }
-                }).catch(function (error) {
-                    interactionFeedback.textContent = error.message;
-                    submit.disabled = false;
-                });
-        });
-        interactionForm.appendChild(form);
-        answer.focus();
+        if (dialogTitle) {
+            dialogTitle.textContent = target.data.title;
+        }
+        if (dialogBody) {
+            dialogBody.textContent = target.data.prompt || '';
+        }
+        if (dialogFeedback) {
+            dialogFeedback.textContent = '';
+        }
+        if (puzzleInput) {
+            puzzleInput.value = '';
+        }
+        if (puzzleForm) {
+            puzzleForm.hidden = false;
+        }
+        openDialog();
+        if (puzzleInput) {
+            puzzleInput.focus();
+        }
     }
 
-    function interactWithNearbyTarget() {
-        if (!nearbyTarget) {
-            return;
-        }
-        if (!joinCode || !sessionId) {
-            sessionStatus.textContent = 'Connect to an active session before interacting.';
-            sessionCodeInput.focus();
-            return;
-        }
-        if (nearbyTarget.kind === 'hint') {
-            showClueResult(nearbyTarget.value);
-        } else {
-            showPuzzleForm(nearbyTarget.value);
-        }
+    if (closeBtn) {
+        closeBtn.addEventListener('click', closeDialog);
+    }
+    if (dialog) {
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) {
+                closeDialog();
+            }
+        });
+    }
+    if (puzzleForm) {
+        puzzleForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (!interactions || !activePuzzleSlotId) {
+                return;
+            }
+            var sessionId = resolveSessionId();
+            if (!sessionId) {
+                if (dialogFeedback) {
+                    dialogFeedback.textContent =
+                        'Απαιτείται ενεργή συνεδρία (?sessionId=UUID) για έλεγχο απάντησης στον server.';
+                }
+                return;
+            }
+            if (dialogFeedback) {
+                dialogFeedback.textContent = 'Έλεγχος απάντησης...';
+            }
+            interactions.submitRoom2Puzzle(sessionId, activePuzzleSlotId, puzzleInput ? puzzleInput.value : '')
+                .then(function (result) {
+                    if (dialogFeedback) {
+                        dialogFeedback.textContent = result.message || 'Η απάντηση υποβλήθηκε.';
+                    }
+                })
+                .catch(function (error) {
+                    if (dialogFeedback) {
+                        dialogFeedback.textContent = error.message;
+                    }
+                });
+        });
     }
 
     function drawPlayerAvatar(ctx, x, y) {
@@ -236,7 +297,7 @@
                 drawPlayerAvatar(ctx, player.x, player.y);
             }
         });
-        updateNearbyTarget();
+        updatePrompt();
     }
 
     function canMoveTo(x, y) {
@@ -260,18 +321,31 @@
         if (event.target && (
             event.target.tagName === 'INPUT'
             || event.target.tagName === 'TEXTAREA'
-            || event.target.tagName === 'BUTTON'
-            || event.target.tagName === 'SELECT'
         )) {
             return;
         }
 
-        var key = event.key.toLowerCase();
-        if (key === 'e') {
-            event.preventDefault();
-            interactWithNearbyTarget();
+        if (dialog && dialog.open) {
+            if (event.key === 'Escape') {
+                closeDialog();
+            }
             return;
         }
+
+        if (event.code === 'KeyE' || event.key.toLowerCase() === 'e') {
+            var target = findNearbyTarget();
+            if (target) {
+                event.preventDefault();
+                if (target.kind === 'hint') {
+                    handleHintInteraction(target);
+                } else {
+                    handlePuzzleInteraction(target);
+                }
+            }
+            return;
+        }
+
+        var key = event.key.toLowerCase();
         var dx = 0;
         var dy = 0;
 
@@ -303,17 +377,6 @@
             render();
         }
     });
-
-    sessionForm.addEventListener('submit', function (event) {
-        event.preventDefault();
-        connectToSession(sessionCodeInput.value);
-    });
-
-    var requestedSession = new URLSearchParams(window.location.search).get('session');
-    if (requestedSession) {
-        sessionCodeInput.value = requestedSession;
-        connectToSession(requestedSession);
-    }
 
     window.EscapeHubRoom2PreviewRender = render;
     render();
