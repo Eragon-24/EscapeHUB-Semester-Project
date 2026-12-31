@@ -112,6 +112,32 @@ test('enterRoom2 moves the active game session into Room 2 with CSRF protection'
             json: () => Promise.resolve({ sessionId: 'session-42', currentRoomId: 'room-2' })
         });
     });
+    test('room2-preview.html loads room2-interactions.js and room2-preview.js invokes its handlers', () => {
+        const staticDir = path.join(__dirname, '../../main/resources/static');
+        const html = fs.readFileSync(path.join(staticDir, 'room2-preview.html'), 'utf8');
+        const previewJs = fs.readFileSync(path.join(jsDir, 'room2-preview.js'), 'utf8');
+
+        assert.ok(html.includes('/js/room2-interactions.js'), 'room2-preview.html must load room2-interactions.js');
+        assert.ok(
+            html.indexOf('/js/room2-interactions.js') < html.indexOf('/js/room2-preview.js'),
+            'room2-interactions.js must load before room2-preview.js'
+        );
+        assert.ok(previewJs.includes('recordClueToJournal('), 'room2-preview.js must wire hint spots to journal');
+        assert.ok(previewJs.includes('submitRoom2Puzzle('), 'room2-preview.js must wire puzzle slots to submit');
+    });
+    test('room2-preview.html loads room2-interactions.js and room2-preview.js invokes its handlers', () => {
+        const staticDir = path.join(__dirname, '../../main/resources/static');
+        const html = fs.readFileSync(path.join(staticDir, 'room2-preview.html'), 'utf8');
+        const previewJs = fs.readFileSync(path.join(jsDir, 'room2-preview.js'), 'utf8');
+
+        assert.ok(html.includes('/js/room2-interactions.js'), 'room2-preview.html must load room2-interactions.js');
+        assert.ok(
+            html.indexOf('/js/room2-interactions.js') < html.indexOf('/js/room2-preview.js'),
+            'room2-interactions.js must load before room2-preview.js'
+        );
+        assert.ok(previewJs.includes('recordClueToJournal('), 'room2-preview.js must wire hint spots to journal');
+        assert.ok(previewJs.includes('submitRoom2Puzzle('), 'room2-preview.js must wire puzzle slots to submit');
+    });
 
     const result = await api.enterRoom2('ABC123');
 
