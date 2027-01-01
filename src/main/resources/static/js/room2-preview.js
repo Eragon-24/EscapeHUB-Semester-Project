@@ -24,7 +24,17 @@
 
     var playerRadius = layout.playerRadius || 18;
     var moveStep = 12;
+    var connections = window.EscapeHubRoomConnections || null;
+    var avatar = window.EscapeHubPlayerAvatar || null;
     var player = room.getSpawn();
+    if (connections) {
+        var arrived = connections.arrival('room-2', layout.doors, player, canMoveTo,
+            window.location.search, playerRadius);
+        player = { x: arrived.x, y: arrived.y };
+    }
+    var facing = 'down';
+    var doorTracker = connections ? connections.createDoorTracker(layout.doors, player.x, player.y) : null;
+    var leaving = false;
     var sessionForm = document.getElementById('room2-session-form');
     var sessionCodeInput = document.getElementById('room2-session-code');
     var sessionStatus = document.getElementById('room2-session-status');
@@ -208,6 +218,10 @@
     }
 
     function drawPlayerAvatar(ctx, x, y) {
+        if (avatar) {
+            avatar.draw(ctx, x, y, { local: true, facing: facing });
+            return;
+        }
         ctx.fillStyle = 'rgba(15, 18, 20, 0.55)';
         ctx.beginPath();
         ctx.ellipse(x, y + 14, 18, 7, 0, 0, Math.PI * 2);
@@ -266,6 +280,9 @@
             return;
         }
 
+        if (leaving) {
+            return;
+        }
         var key = event.key.toLowerCase();
         if (key === 'e') {
             event.preventDefault();
@@ -299,8 +316,16 @@
             moved = true;
         }
 
-        if (moved) {
-            render();
+        if (avatar) {
+            facing = avatar.facingFor(dx, dy, facing);
+        }
+        render();
+        if (moved && doorTracker) {
+            var door = doorTracker.update(player.x, player.y);
+            if (door && connections.destination('room-2', door.id)) {
+                leaving = connections.go('room-2', door.id,
+                    joinCode || connections.sessionParam(window.location.search));
+            }
         }
     });
 

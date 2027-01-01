@@ -29,9 +29,23 @@
     var moveStep = 12;
 
     // Start at Room 3's defined spawn point.
+    var connections = window.EscapeHubRoomConnections || null;
+    var avatar = window.EscapeHubPlayerAvatar || null;
     var player = room.getSpawn();
+    if (connections) {
+        var arrived = connections.arrival('room-3', layout.doors, player, canMoveTo,
+            window.location.search, playerRadius);
+        player = { x: arrived.x, y: arrived.y };
+    }
+    var facing = 'down';
+    var doorTracker = connections ? connections.createDoorTracker(layout.doors, player.x, player.y) : null;
+    var leaving = false;
 
     function drawPlayerAvatar(ctx, x, y) {
+        if (avatar) {
+            avatar.draw(ctx, x, y, { local: true, facing: facing });
+            return;
+        }
         // Same shadow as multiplayer-room.js.
         ctx.fillStyle = 'rgba(15, 18, 20, 0.55)';
         ctx.beginPath();
@@ -94,18 +108,21 @@
             return;
         }
 
+        if (leaving) {
+            return;
+        }
         var key = event.key.toLowerCase();
         var dx = 0;
         var dy = 0;
 
-        // Same WASD controls as Room 1.
-        if (key === 'w') {
+        // Same WASD / arrow controls as Room 1 and Room 2.
+        if (key === 'w' || key === 'arrowup') {
             dy = -moveStep;
-        } else if (key === 's') {
+        } else if (key === 's' || key === 'arrowdown') {
             dy = moveStep;
-        } else if (key === 'a') {
+        } else if (key === 'a' || key === 'arrowleft') {
             dx = -moveStep;
-        } else if (key === 'd') {
+        } else if (key === 'd' || key === 'arrowright') {
             dx = moveStep;
         } else {
             return;
@@ -125,8 +142,15 @@
             moved = true;
         }
 
-        if (moved) {
-            render();
+        if (avatar) {
+            facing = avatar.facingFor(dx, dy, facing);
+        }
+        render();
+        if (moved && doorTracker) {
+            var door = doorTracker.update(player.x, player.y);
+            if (door && connections.destination('room-3', door.id)) {
+                leaving = connections.go('room-3', door.id, connections.sessionParam(window.location.search));
+            }
         }
     });
     // Expose the complete preview renderer for asynchronous asset loading.
